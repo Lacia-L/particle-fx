@@ -334,8 +334,8 @@ body.embed #stage{inset:0!important}
       </div>
       <div class="hd">这一笔</div>
       <div class="chiprow" id="keepRow">
-        <button data-k="keep" data-v="keep">保留不褪色</button>
-        <button class="on" data-k="keep" data-v="fade">渐隐流动</button>
+        <button class="on" data-k="keep" data-v="keep">保留不褪色</button>
+        <button data-k="keep" data-v="fade">渐隐流动</button>
         <button data-k="keep" data-v="erase">橡皮擦</button>
       </div>
       <div class="act"><button class="a2" id="btnTrace" style="flex:1">✨ 自动描一遍</button><button class="a1" id="btnUndo">↶ 撤销</button><button class="a1" id="btnClearInk">🗑 清空</button></div>
@@ -744,7 +744,7 @@ function initCurlFlow(){
   loop();
 }
 /* ---- 手绘流体：鼠标/手指扫过就流动，可以自己勾勒任意形状 ---- */
-const DRAW={shape:'free',mode:'fluid',pal:'rainbow',brush:'round',hue:'rainbow',keep:'fade',bg:'#000000'};
+const DRAW={shape:'free',mode:'fluid',pal:'rainbow',brush:'round',hue:'rainbow',keep:'keep',bg:'#000000'};
 const PALETTES={
   rainbow:{n:'彩虹',hues:[0,26,52,95,160,200,260,320]},
   neon:{n:'霓虹',hues:[325,290,265,205,168,140]},
@@ -936,6 +936,7 @@ function initFlowDraw(){
   function toStage(e){const rc=stage.getBoundingClientRect();return[e.clientX-rc.left,e.clientY-rc.top];}
   function onMove(e){
     const[x,y]=toStage(e);
+    moveRing(e.clientX,e.clientY);
     const inb=x>-6&&y>-6&&x<vw+6&&y<vh+6;
     if(!inb){inside=false;return;}
     if(!inside){inside=true;px=x;py=y;return;}
@@ -948,19 +949,52 @@ function initFlowDraw(){
     px=x;py=y;
   }
   const onDown=e=>{
-    const[x,y]=toStage(e);inside=true;px=x;py=y;down=true;
+    const[x,y]=toStage(e);moveRing(e.clientX,e.clientY);inside=true;px=x;py=y;down=true;
     if(DRAW.keep==='erase'){eraseAt(x,y,Math.max(20,cfg.size*9));}
     else startStroke(x,y);
     if(e.pointerType==='touch')e.preventDefault();
   };
-  const onUp=()=>{down=false;cur=null;};
+  const onUp=()=>{down=false;cur=null;saveArt();};
   stage.addEventListener('pointermove',onMove);
   stage.addEventListener('pointerdown',onDown);
   window.addEventListener('pointerup',onUp);
-  drawHooks.undo=()=>{strokes.pop();};
-  drawHooks.clear=()=>{strokes=[];cur=null;};
+  drawHooks.undo=()=>{strokes.pop();saveArt();};
+  drawHooks.clear=()=>{strokes=[];cur=null;saveArt();};
   drawHooks.repaint=()=>{};
   drawHooks.setPalette=()=>{buildPal();};
+
+  /* ---------- 画作保存（刷新/切换特效后还在） + 橡皮光标 ---------- */
+  const SAVE_KEY='fd_art_v1';
+  function saveArt(){
+    try{
+      const arr=strokes.filter(s=>s.pts.length>1).slice(0,60).map(s=>({
+        w:s.w,a:s.alpha,k:s.keep,soft:!!s.soft,hi:!!s.hideDots,
+        p:s.pts.filter((q,i)=>i%2===0||i===s.pts.length-1).slice(0,1200).map(q=>[Math.round(q.x),Math.round(q.y),q.h])
+      }));
+      localStorage.setItem(SAVE_KEY,JSON.stringify(arr));
+    }catch(e){}
+  }
+  function loadArt(){
+    try{
+      const arr=JSON.parse(localStorage.getItem(SAVE_KEY)||'[]');
+      if(!Array.isArray(arr)||!arr.length)return;
+      strokes=arr.map(o=>({pts:(o.p||[]).map(q=>({x:q[0],y:q[1],h:q[2],a:1,life:1})),
+        w:o.w||2,alpha:(o.a==null?1:o.a),keep:o.k||'keep',soft:!!o.soft,hideDots:!!o.hi,seed:Math.random()*99}))
+        .filter(s=>s.pts.length>1);
+    }catch(e){}
+  }
+  loadArt();
+
+  const ring=document.createElement('div');
+  ring.style.cssText='position:fixed;left:-999px;top:0;width:0;height:0;border:1px solid rgba(255,255,255,.6);border-radius:50%;pointer-events:none;z-index:150;transform:translate(-50%,-50%);display:none;box-shadow:0 0 14px rgba(255,215,0,.4),inset 0 0 10px rgba(255,215,0,.25)';
+  document.body.appendChild(ring);
+  function moveRing(cx,cy){
+    if(DRAW.keep!=='erase'){ring.style.display='none';return;}
+    const r=Math.max(20,cfg.size*9);
+    ring.style.display='block';ring.style.width=(r*2)+'px';ring.style.height=(r*2)+'px';
+    ring.style.left=cx+'px';ring.style.top=cy+'px';
+  }
+  stage.addEventListener('pointerleave',()=>{ring.style.display='none';});
 
   /* ---------- 形状底稿 + 自动描（沿轮廓上色，彩虹渐变） ---------- */
   const sc=Math.min(vw,vh)*.44,mx=vw*.5,my=vh*.52;
@@ -1065,6 +1099,7 @@ function initFlowDraw(){
       }
     })();
     if(fill.pts.length>2)strokes.unshift(fill);
+    saveArt();
 
     if(dot.pts.length<2)strokes.pop();
     introT=performance.now();
