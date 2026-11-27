@@ -232,7 +232,7 @@ body.embed #stage{inset:0!important}
   <div class="head"><h3>选择特效</h3><button class="x" data-close>✕</button></div>
   <div id="mixBar">
     <button class="chip" id="mixToggle">☑️ 多选混播</button>
-    <span id="mixInfo">可同时选好几款</span>
+    <span id="mixInfo">点特效就是叠加，再点一次取消</span>
     <button class="chip hl" id="mixPlay">▶ 开始混播</button>
   </div>
   <div class="body" id="viewList"></div>
@@ -745,6 +745,7 @@ function initCurlFlow(){
 }
 /* ---- 手绘流体：鼠标/手指扫过就流动，可以自己勾勒任意形状 ---- */
 const DRAW={shape:'free',mode:'fluid',pal:'rainbow',brush:'round',hue:'rainbow',keep:'keep',bg:'#000000'};
+try{const _dc=JSON.parse(localStorage.getItem('fd_cfg_v1')||'null');if(_dc&&typeof _dc==='object')Object.assign(DRAW,_dc);if(DRAW.bg)cfg.bg=DRAW.bg;}catch(e){}
 const PALETTES={
   rainbow:{n:'彩虹',hues:[0,26,52,95,160,200,260,320]},
   neon:{n:'霓虹',hues:[325,290,265,205,168,140]},
@@ -1932,7 +1933,7 @@ function initStarPoly(){
 }
 
 /* ============ 7. 列表与切换 ============ */
-let mixMode=false, mixSel=[], mixTimer=null;
+let mixMode=true, mixSel=[], mixTimer=null;
 function renderViewList(){
   const box=$('viewList');box.innerHTML='';
   VIEW_GROUPS.forEach(g=>{
@@ -1964,12 +1965,13 @@ function renderViewList(){
   });
 }
 function updateMixUI(){
+  if($('mixToggle'))$('mixToggle').classList.add('on');
   const n=mixSel.length;
   const md=$('mixMode').value;
   const info=$('mixInfo');
   if(info)info.textContent=mixMode
     ?(n?('已选 '+n+' 款'+(md==='loop'?' · 轮播':' · 同时放')):'点上面的特效多选几款')
-    :'可同时选好几款';
+    :'点一个特效就放上，再点别的就叠起来（再点一次取消）';
   const play=$('mixPlay');
   if(play){play.textContent=mixTimer?'🎞 轮播中':(md==='stack'?'🖼 叠在一起放':(md==='grid'?'🖼 分屏一起放':'▶ 开始轮播'));play.disabled=n<2&&!mixTimer;}
   const stop=$('mixStop');if(stop)stop.style.display=(mixTimer||$('mixLayer').className)?'':'none';
@@ -2341,6 +2343,7 @@ document.querySelectorAll('#drawBox .chiprow button').forEach(b=>{
     const k=b.dataset.k,v=b.dataset.v;
     if(!k)return;
     DRAW[k]=v;
+    try{localStorage.setItem('fd_cfg_v1',JSON.stringify(DRAW));}catch(e){}
     b.parentNode.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));
     if(k==='shape')toast(v==='free'?'自由画：按住拖动就行':'照着虚线描，或点「✨ 自动描一遍」');
     if(k==='bg'){cfg.bg=v;switchView(currentView);}
