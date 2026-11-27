@@ -1408,15 +1408,14 @@ function qbez(p0,p1,p2,n){
 }
 
 /* 玫瑰：花心密螺旋 + 四圈花瓣 + 花萼 + 茎叶 */
-function petalFill(cx,cy,rx,ry,rot,rings,jit){
+function petalFill(cx,cy,rx,ry,rot,n){
   const out=[];
-  for(let i=1;i<=rings;i++){
-    const k=i/rings, row=[];
-    for(let a=0;a<=Math.PI*2+.001;a+=.035){
-      row.push([cx+Math.cos(a)*rx*k*Math.cos(rot)-Math.sin(a)*ry*k*Math.sin(rot)+ (Math.random()-.5)*(jit||.01),
-                cy+Math.cos(a)*rx*k*Math.sin(rot)+Math.sin(a)*ry*k*Math.cos(rot)+ (Math.random()-.5)*(jit||.01)]);
-    }
-    out.push(row);
+  const rots=Math.cos(rot), sints=Math.sin(rot);
+  for(let i=0;i<n;i++){
+    const a=Math.random()*Math.PI*2;
+    const rr=Math.sqrt(Math.random())*.94;
+    const lx=Math.cos(a)*rx*rr, ly=Math.sin(a)*ry*rr;
+    out.push([[cx+lx*rots-ly*sints, cy+lx*sints+ly*rots]]);
   }
   return out;
 }
@@ -1425,18 +1424,18 @@ function roseShape(){
   // 外层 8 瓣
   for(let k=0;k<8;k++){
     const a=k*Math.PI*2/8;
-    out.push.apply(out, petalFill(Math.cos(a)*.30, Math.sin(a)*.30+.04, .30, .185, a, 5, .012));
+    out.push.apply(out, petalFill(Math.cos(a)*.30, Math.sin(a)*.30+.04, .30, .185, a, 420));
   }
   // 中层 5 瓣
   for(let k=0;k<5;k++){
     const a=k*Math.PI*2/5+.6;
-    out.push.apply(out, petalFill(Math.cos(a)*.16, Math.sin(a)*.16+.02, .20, .135, a, 4, .010));
+    out.push.apply(out, petalFill(Math.cos(a)*.16, Math.sin(a)*.16+.02, .20, .135, a, 300));
   }
   // 花心螺旋
-  for(let k=0;k<3;k++){
+  for(let k=0;k<2;k++){
     const q=[];
-    for(let a=0;a<=Math.PI*6;a+=.04){
-      const r=.015+.055*a/(Math.PI*6)+k*.012;
+    for(let a=0;a<=Math.PI*7;a+=.05){
+      const r=.012+.048*a/(Math.PI*7)+k*.01;
       q.push([Math.cos(a+k*.5)*r, Math.sin(a+k*.5)*r*.94+.02]);
     }
     out.push(q);
@@ -1618,6 +1617,78 @@ function initCake(){
     text:txt,textY:-.40,textW:.56,bgGlow:[255,150,90,.05]});
 }
 function initBirthText(){ lineArtEngine([],{hues:[48,40,30],text:(cfg.cakeText||'HAPPY BIRTHDAY'),textY:0,mode:'text'}); }
+/* 蝴蝶：双对翅 + 身体 + 触角 */
+function butterflyShape(){
+  const out=[];
+  const mirror=(arr)=>arr.map(q=>[-q[0],q[1]]);
+  for(let side=1;side>=-1;side-=2){
+    const up=[];
+    for(let i=0;i<=40;i++){
+      const u=i/40;
+      const a=Math.PI*(-0.55+1.9*u);
+      const r=.34+.20*Math.sin(u*Math.PI);
+      up.push([side*(.04+Math.abs(Math.cos(a))*r*.95), -.06-Math.sin(u*Math.PI)*.34+Math.cos(a)*.02]);
+    }
+    out.push(up);
+    const lo=[];
+    for(let i=0;i<=34;i++){
+      const u=i/34;
+      const r=.22+.16*Math.sin(u*Math.PI);
+      lo.push([side*(.03+r*Math.cos(u*Math.PI*.62)), .06+r*Math.sin(u*Math.PI*.62)*.85]);
+    }
+    out.push(lo);
+  }
+  out.push([[0,-.14],[.02,.02],[0,.20],[-.01,.02],[0,-.14]]);
+  out.push(qbez([.01,-.16],[.07,-.30],[.16,-.36],18));
+  out.push(qbez([-.01,-.16],[-.07,-.30],[-.16,-.36],18));
+  return out;
+}
+/* 蒲公英：辐射绒球 + 茎叶 */
+function dandelionShape(){
+  const out=[];
+  for(let k=0;k<64;k++){
+    const a=k/64*Math.PI*2+.02*k;
+    const len=.30+.16*Math.sin(k*2.1);
+    const q=[];
+    for(let u=0;u<=1;u+=.03){
+      q.push([Math.cos(a)*len*u, Math.sin(a)*len*u*.96]);
+    }
+    out.push(q);
+    const tip=[];
+    for(let s=-1;s<=1;s++){
+      tip.push([Math.cos(a)*len+Math.cos(a+s*.35)*.055, Math.sin(a)*len*.96+Math.sin(a+s*.35)*.055]);
+    }
+    out.push(tip);
+  }
+  out.push([[0,0],[.01,.62]]);
+  out.push(qbez([.0,.80],[.20,.66],[.30,.80],22));
+  out.push(qbez([-.0,.88],[-.22,.76],[-.30,.90],22));
+  return out;
+}
+/* 樱花树：树干枝条 + 花簇 */
+function sakuraShape(){
+  const out=[];
+  out.push(qbez([-.02,.94],[.02,.62],[-.04,.34],26));
+  const br=(x0,y0,x1,y1,cx,cy)=>out.push(qbez([x0,y0],[cx,cy],[x1,y1],18));
+  br(-.03,.52,-.34,.26,-.24,.44);
+  br(.01,.44,.36,.20,.24,.38);
+  br(-.02,.34,-.22,.10,-.16,.26);
+  br(.02,.28,.20,.02,.13,.18);
+  br(-.01,.62,-.20,.40,-.14,.54);
+  const clusters=[[-.34,.22],[-.24,.10],[-.42,.34],[.36,.16],[.24,.04],[.44,.28],[-.20,.02],[.18,-.04],[0,-.10],[.06,.30],[-.10,.44],[.12,.42]];
+  clusters.forEach((c,i)=>{
+    const n=18+(i%4)*4;
+    for(let j=0;j<n;j++){
+      const a=Math.random()*6.283, r=.03+Math.random()*.075;
+      out.push([[c[0]+Math.cos(a)*r, c[1]+Math.sin(a)*r*.8]]);
+    }
+  });
+  return out;
+}
+function initButterfly(){ lineArtEngine(butterflyShape(),{hues:[330,316,344,300],scale:.62,mode:'silk',cy:.5,step:1.6,bgGlow:[255,120,200,.05]}); }
+function initDandelion(){ lineArtEngine(dandelionShape(),{hues:[48,42,36,54],scale:.56,mode:'silk',cy:.42,step:1.6,bgGlow:[255,200,120,.05]}); }
+function initSakura(){ lineArtEngine(sakuraShape(),{hues:[336,344,326,352],scale:.72,mode:'silk',cy:.52,step:1.7,bgGlow:[255,130,190,.05]}); }
+
 function heartFillRows(n){
   const out=[];
   for(let y=-1.05;y<=1.05;y+=1.05/n){
@@ -1644,9 +1715,15 @@ function lineArtEngine(paths,opt){
   const sc=Math.min(vw,vh)*(opt.scale||.44), mx=vw*.5, my=vh*(opt.cy||.5);
   const HUES=opt.hues||[338,320,300];
   const P=[];
-  const step=opt.step||(opt.mode==='dust'?3.2:1.7);
+  const k=Math.max(.55,Math.min(1.35,Math.min(vw,vh)/760));
+  const step=(opt.step||(opt.mode==='dust'?3.2:1.7))*k;
   const addPts=(pl)=>{
     if(!pl||!pl.length) return;
+    if(pl.length===1 && pl[0] && pl[0].length>=2){
+      P.push({x:pl[0][0], y:pl[0][1], ph:Math.random()*99,
+        h:HUES[Math.floor(Math.random()*HUES.length)], s:.75+Math.random()*.85});
+      return;
+    }
     for(let i=1;i<pl.length;i++){
       const a=pl[i-1],b=pl[i];
       if(!a||!b||a.length<2||b.length<2) continue;
@@ -1664,7 +1741,7 @@ function lineArtEngine(paths,opt){
   if(paths&&paths.length) paths.forEach(addPts);
   let TP=[];
   if(opt.text){
-    const res=textShape(opt.text, (opt.textW||.82)*sc, sc*.22);
+    const res=textShape(opt.text, Math.max((opt.textW||.82)*sc, vw*.52), Math.max(sc*.22, vh*.10));
     TP=res.abs;
   }
   const petals=[];
@@ -1690,10 +1767,10 @@ function lineArtEngine(paths,opt){
       const hu=HUES[i%HUES.length];
       c.fillStyle='hsl('+hu+',92%,66%)';
       c.globalAlpha=.055*tw;
-      c.beginPath();c.arc(X,Y,2.0,0,6.283);c.fill();
+      c.beginPath();c.arc(X,Y,2.0*k,0,6.283);c.fill();
       c.fillStyle=Math.random()<.4?'#fff':'hsl('+hu+',88%,86%)';
       c.globalAlpha=.42*tw;
-      c.beginPath();c.arc(X,Y,1.15,0,6.283);c.fill();
+      c.beginPath();c.arc(X,Y,1.15*Math.max(.8,k),0,6.283);c.fill();
     }
     for(let i=0;i<P.length;i++){
       const q=P[i];
@@ -1701,11 +1778,11 @@ function lineArtEngine(paths,opt){
       const Y=my+q.y*sc*beat+Math.cos(tt*.75+q.ph*.7)*1.3;
       const tw=.55+.45*Math.abs(Math.sin(tt*1.5+q.ph*.85));
       c.fillStyle='hsl('+q.h+',92%,62%)';
-      c.globalAlpha=Math.min(.26,.072*tw*q.s);
-      c.beginPath();c.arc(X,Y,2.6*q.s,0,6.283);c.fill();
+      c.globalAlpha=Math.min(.30,.085*tw*q.s);
+      c.beginPath();c.arc(X,Y,2.5*q.s*k,0,6.283);c.fill();
       c.fillStyle=Math.random()<.25?'#fff':'hsl('+q.h+',85%,86%)';
-      c.globalAlpha=Math.min(.9,.075*tw*q.s+.04);
-      c.beginPath();c.arc(X,Y,.95*q.s,0,6.283);c.fill();
+      c.globalAlpha=Math.min(.9,.08*tw*q.s+.03);
+      c.beginPath();c.arc(X,Y,.95*q.s*k,0,6.283);c.fill();
     }
     if(opt.mode==='petal'){
       petals.forEach(p=>{
@@ -1765,6 +1842,25 @@ const WEB_LIB=[
     {n:'4.5 万粒子圣诞树',s:'GitHub',u:'https://github.com/moleculemmeng020425/christmas-tree',play:'coneTree'},
     {n:'three.js 圣诞下雪场景',s:'掘金',u:'https://juejin.cn/post/7250283546368917564',play:'rainTree'}
   ]},
+  {group:'🔥 网友高赞 · 搜索收录（点「看同款」直接出效果）',items:[
+    {n:'Python 粒子蓝白爱心（9.7 万赞）',s:'抖音',u:'https://www.iesdouyin.com/share/video/7685683127147436025',play:'silkHeart'},
+    {n:'Python 心海流光（8.2 万赞）',s:'抖音',u:'https://www.iesdouyin.com/share/video/7612574660106876155',play:'glowHeart'},
+    {n:'粒子玫瑰 · 七夕限定（5.2 万赞）',s:'抖音',u:'https://www.iesdouyin.com/share/video/7671514376897689198',play:'rose'},
+    {n:'以粒子为墨 · 永不凋零的玫瑰（2 万赞）',s:'抖音',u:'https://www.iesdouyin.com/share/video/7699695474379449253',play:'rose'},
+    {n:'粒子组成爱的形状（4.5 万赞）',s:'抖音',u:'https://www.iesdouyin.com/share/video/7700227773823327218',play:'dustHeart'},
+    {n:'梦幻爱心粒子风暴（7.5 千赞）',s:'抖音',u:'https://www.iesdouyin.com/share/video/7623340428305661861',play:'dustHeart'},
+    {n:'春樱如梦 · 代码化蝶（4.2 千赞）',s:'抖音',u:'https://www.iesdouyin.com/share/video/7566956739745713465',play:'butterfly'},
+    {n:'发光的蒲公英 · 随风舒展',s:'抖音',u:'https://www.iesdouyin.com/share/video/7669726261921651635',play:'dandelion'},
+    {n:'代码写一片银河蒲公英',s:'抖音',u:'https://www.iesdouyin.com/share/video/7670097554466133574',play:'dandelion'},
+    {n:'樱花树下的约定',s:'抖音',u:'https://www.iesdouyin.com/share/video/7637796201534113178',play:'sakura'},
+    {n:'几行代码写出流星雨（1 千赞）',s:'抖音',u:'https://www.iesdouyin.com/share/video/7699801190606918578',play:'rainTree'},
+    {n:'代码粒子玫瑰 · 七夕限定浪漫',s:'抖音',u:'https://www.iesdouyin.com/share/video/7701638309096949321',play:'rose'},
+    {n:'Python 粒子爱心汇聚',s:'抖音',u:'https://www.iesdouyin.com/share/video/7673059804461745777',play:'dustHeart'},
+    {n:'粒子玫瑰 · 绝美花束',s:'抖音',u:'https://www.iesdouyin.com/share/video/7670847467210108849',play:'rose'},
+    {n:'樱花蝴蝶 · 粒子爱心',s:'抖音',u:'https://www.iesdouyin.com/share/video/7679996930487353295',play:'butterfly'},
+    {n:'手机制作粒子玫瑰教程',s:'抖音',u:'https://www.iesdouyin.com/share/video/7675032228128770469',play:'rose'},
+    {n:'七夕爆款粒子玫瑰教程',s:'抖音',u:'https://www.iesdouyin.com/share/video/7674960879208976895',play:'rose'}
+  ]},
   {group:'🌌 粒子引擎 / 大合集',items:[
     {n:'tsParticles 官方 demo 库',s:'particles.js.org',u:'https://particles.js.org/'},
     {n:'tsParticles 源码仓库',s:'GitHub',u:'https://github.com/matteobruni/tsparticles'},
@@ -1807,7 +1903,10 @@ const VIEW_GROUPS=[
     {id:'rose',name:'粒子玫瑰',icon:'🌹',fn:initLineRose},
     {id:'spiderLily',name:'彼岸花',icon:'🥀',fn:initSpiderLily},
     {id:'phoenix',name:'鎏金神凤',icon:'🕊️',fn:initPhoenix},
-    {id:'cake',name:'生日蛋糕代码',icon:'🎂',fn:initCake}
+    {id:'cake',name:'生日蛋糕代码',icon:'🎂',fn:initCake},
+    {id:'butterfly',name:'樱花蝴蝶',icon:'🦋',fn:initButterfly},
+    {id:'dandelion',name:'发光蒲公英',icon:'🌬️',fn:initDandelion},
+    {id:'sakura',name:'樱花树',icon:'🌸',fn:initSakura}
   ]},
   {group:'爱心情感',items:[
     {id:'heart',name:'心形烟花',icon:'💗',fn:initHeart},
