@@ -1433,14 +1433,6 @@ function roseShape(){
     out.push.apply(out, petalFill(Math.cos(a)*.22, Math.sin(a)*.22+.04, .19, .125, a, 120));
   }
   // 花心螺旋
-  for(let k=0;k<1;k++){
-    const q=[];
-    for(let a=0;a<=Math.PI*2.4;a+=.16){
-      const r=.055+.085*a/(Math.PI*2.4);
-      q.push([Math.cos(a+k*.5)*r, Math.sin(a+k*.5)*r*.94+.02]);
-    }
-    out.push(q);
-  }
   // 花萼 + 茎 + 叶
   out.push([[-.05,.34],[-.17,.46],[-.04,.56],[.10,.44],[.02,.34]]);
   out.push([[0,.54],[.02,1.02]]);
@@ -1727,7 +1719,8 @@ function lineArtEngine(paths,opt){
     if(!pl||!pl.length) return;
     if(pl.length===1 && pl[0] && pl[0].length>=2){
       P.push({x:pl[0][0], y:pl[0][1], ph:Math.random()*99,
-        h:HUES[Math.floor(Math.random()*HUES.length)], s:.75+Math.random()*.85});
+        h:HUES[Math.floor(Math.random()*HUES.length)], s:.75+Math.random()*.85,
+        v:.45+Math.random()*.55});
       return;
     }
     for(let i=1;i<pl.length;i++){
@@ -1740,7 +1733,7 @@ function lineArtEngine(paths,opt){
         P.push({x:a[0]+dx*k/n+(Math.random()-.5)/sc*1.1,
                 y:a[1]+dy*k/n+(Math.random()-.5)/sc*1.1,
                 ph:Math.random()*99, h:HUES[Math.floor(Math.random()*HUES.length)],
-                s:.75+Math.random()*.85});
+                s:.75+Math.random()*.85, v:.45+Math.random()*.55});
       }
     }
   };
@@ -1749,6 +1742,13 @@ function lineArtEngine(paths,opt){
   if(opt.text){
     const res=textShape(opt.text, Math.max((opt.textW||.82)*sc, vw*.52), Math.max(sc*.22, vh*.10));
     TP=res.abs;
+  }
+  const BOK=[];
+  for(let i=0;i<(isMobile?14:26);i++){
+    const q=P.length?P[Math.floor(Math.random()*P.length)]:null;
+    if(!q) break;
+    BOK.push({x:q.x, y:q.y, r:(6+Math.random()*13)*(isMobile?.85:1), ph:Math.random()*99,
+             h:q.h, a:.022+Math.random()*.04, sp:.25+Math.random()*.45});
   }
   const petals=[];
   if(opt.mode==='petal'){
@@ -1784,11 +1784,21 @@ function lineArtEngine(paths,opt){
       const Y=my+q.y*sc*beat+Math.cos(tt*.75+q.ph*.7)*1.3;
       const tw=.55+.45*Math.abs(Math.sin(tt*1.5+q.ph*.85));
       c.fillStyle='hsl('+q.h+',92%,62%)';
-      c.globalAlpha=Math.min(.26,.072*tw*q.s);
+      c.globalAlpha=Math.min(.24,.062*tw*q.s*(q.v||1));
       c.beginPath();c.arc(X,Y,2.5*q.s*k,0,6.283);c.fill();
       c.fillStyle=Math.random()<.25?'#fff':'hsl('+q.h+',85%,86%)';
-      c.globalAlpha=Math.min(.78,.065*tw*q.s+.02);
+      c.globalAlpha=Math.min(.7,.052*tw*q.s*(q.v||1)+.015);
       c.beginPath();c.arc(X,Y,.95*q.s*k,0,6.283);c.fill();
+    }
+    for(let i=0;i<BOK.length;i++){
+      const b=BOK[i];
+      const X=mx+b.x*sc*beat+Math.sin(tt*b.sp+b.ph)*sc*.06;
+      const Y=my+b.y*sc*beat+Math.cos(tt*b.sp*.8+b.ph)*sc*.055;
+      const rr=b.r*k*(1+.08*Math.sin(tt*.7+b.ph));
+      c.fillStyle='hsl('+b.h+',85%,70%)';
+      c.globalAlpha=b.a*.5; c.beginPath(); c.arc(X,Y,rr,0,6.283); c.fill();
+      c.globalAlpha=b.a*.75; c.beginPath(); c.arc(X,Y,rr*.62,0,6.283); c.fill();
+      c.globalAlpha=b.a;     c.beginPath(); c.arc(X,Y,rr*.34,0,6.283); c.fill();
     }
     if(opt.mode==='petal'){
       petals.forEach(p=>{
@@ -3432,6 +3442,25 @@ function drawLibThumb(cv,id){
       g.beginPath(); g.arc(X,Y,rr*.45,0,6.283); g.fill();
     }
   }
+  /* 无形状类：把点串成细光线带，观感更接近真实特效 */
+  if(!paths){
+    g.globalCompositeOperation='lighter';
+    g.lineWidth=1; g.lineJoin='round';
+    let px=null,py=null;
+    for(let i=0;i<pts.length;i++){
+      const q=pts[i];
+      const X=s*.5+(q[0]-cx)*k, Y=h*.5+(q[1]-cy)*k;
+      if(px!==null && Math.abs(X-px)<s*.14 && Math.abs(Y-py)<h*.14){
+        g.strokeStyle=col; g.globalAlpha=.28;
+        g.beginPath(); g.moveTo(px,py); g.lineTo(X,Y); g.stroke();
+        g.globalAlpha=.16;
+        g.beginPath(); g.moveTo(px,py); g.lineTo(X,Y); g.lineWidth=2.6; g.stroke();
+        g.lineWidth=1;
+      }
+      px=X; py=Y;
+    }
+    g.globalAlpha=1; g.globalCompositeOperation='lighter';
+  }
   /* 二次柔光：让丝带/花体有雾一样的体积感 */
   g.globalCompositeOperation='lighter';
   for(let i=0;i<pts.length;i+=Math.max(2,step*2)){
@@ -3507,7 +3536,7 @@ V2FX.silkHeart=function(){
   const vw=W(),vh=H(),c=ctx2d;
   const sc=Math.min(vw,vh)*.46,mx=vw*.5,my=vh*.5;
   const HP=heartLoop(460);
-  const N=isMobile?1200:2200;
+  const N=isMobile?620:1150;
   const S=[];
   for(let i=0;i<N;i++){
     const q=HP[(i*7)%HP.length];
@@ -3530,22 +3559,22 @@ V2FX.silkHeart=function(){
       const x0=mx+s.x*sc*beat, y0=my+s.y*sc*beat;
       const x1=x0+Math.cos(a+s.curl*.5)*L*.55, y1=y0+Math.sin(a+s.curl*.5)*L*.55;
       const x2=x0+Math.cos(a+s.curl)*L,         y2=y0+Math.sin(a+s.curl)*L;
-      c.strokeStyle='hsla('+s.h+',100%,'+(74+Math.floor(s.w*4))+'%,'+(.010+.024*Math.random())+')';
+      c.strokeStyle='hsla('+s.h+',95%,'+(70+Math.floor(s.w*4))+'%,'+(.006+.014*Math.random())+')';
       c.lineWidth=s.w;
       c.beginPath();c.moveTo(x0,y0);c.quadraticCurveTo(x1,y1,x2,y2);c.stroke();
       if(i%3===0){
         const q=.62+.3*Math.random();
-        c.fillStyle='rgba(255,255,255,'+(.07+.13*Math.random())+')';
+        c.fillStyle='rgba(255,255,255,'+(.05+.10*Math.random())+')';
         c.beginPath();c.arc(x0+Math.cos(a)*L*q,y0+Math.sin(a)*L*q,1.15,0,6.283);c.fill();
       }
       if(i%7===0){
-        c.globalAlpha=.5;c.fillStyle='rgba(255,180,240,.5)';
+        c.globalAlpha=.32;c.fillStyle='rgba(255,180,240,.32)';
         c.beginPath();c.arc(x0,y0,1.6,0,6.283);c.fill();c.globalAlpha=1;
       }
     }
     const rg=c.createRadialGradient(mx,my,sc*.70,mx,my,sc*2.0);
     rg.addColorStop(0,'rgba(255,110,200,0)');
-    rg.addColorStop(.42,'rgba(190,80,190,.15)');
+    rg.addColorStop(.42,'rgba(190,80,190,.09)');
     rg.addColorStop(1,'rgba(0,0,0,0)');
     c.fillStyle=rg;c.fillRect(0,0,vw,vh);
     c.globalCompositeOperation='source-over';
@@ -3811,6 +3840,22 @@ body{font-family:"Inter","SF Pro Text",-apple-system,"PingFang SC","Microsoft Ya
 #libBox>div[style*="font-size:16px"]{letter-spacing:1.6px;font-weight:600}
 </style>
 
+
+
+<style id="mobileDock">
+/* 手机：底坞单行横滑，不再被裁掉 */
+@media (max-width:620px){
+  #bottom{flex-wrap:nowrap;overflow-x:auto;overflow-y:hidden;justify-content:flex-start;
+    padding-left:14px;padding-right:14px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+  #bottom::-webkit-scrollbar{display:none}
+  #bottom .chip{flex:0 0 auto;font-size:10.5px;padding:8px 11px;letter-spacing:.6px}
+  #bottom .chip.hl{font-weight:600}
+  body{padding-bottom:env(safe-area-inset-bottom)}
+}
+/* 手机端提示条与「怎么玩」不再抢位置 */
+@media (max-width:620px){#modeTag{top:calc(env(safe-area-inset-top) + 58px)!important} }
+</style>
+
 <style id="libSkin">
 .libSec{margin:18px 0 10px;font-size:13.5px;font-weight:800;color:#ffd700;letter-spacing:.3px}
 .libGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:10px}
@@ -3825,6 +3870,57 @@ body{font-family:"Inter","SF Pro Text",-apple-system,"PingFang SC","Microsoft Ya
 .libSrc{font-size:9.5px;color:#8aa;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;max-width:52%}
 .libRow button{padding:4px 7px;border-radius:8px;border:0;background:#ffd700;color:#111;font-weight:700;font-size:10px}
 .libRow button.ghost{background:transparent;color:#cfd6e0;border:1px solid rgba(255,255,255,.22);font-weight:600}
+</style>
+
+<style id="vibeSkin2">
+/* ============ 极简版：去掉金色，改用暖白 + 玻璃 + 颗粒噪点 ============ */
+:root{--paper:#f5f2ec;--acc:#ffd9e6}
+#topbar .title{color:var(--paper);font-size:12px;letter-spacing:2.4px;font-weight:500;opacity:.9}
+#topbar .btn{color:rgba(245,242,236,.62);font-size:11.5px;letter-spacing:1.2px}
+#topbar .btn:hover{color:#fff;background:rgba(255,255,255,.05)}
+#topbar:before{background:rgba(9,9,12,.55);border-color:rgba(255,255,255,.06);box-shadow:0 10px 30px rgba(0,0,0,.32)}
+
+/* 底坞：中性玻璃，取消整条金色 */
+#bottom .chip{background:rgba(255,255,255,.045);border-color:rgba(255,255,255,.07);color:rgba(245,242,236,.68);font-size:11px;letter-spacing:1px;padding:9px 12px}
+#bottom .chip:hover{color:#fff;background:rgba(255,255,255,.08)}
+#bottom .chip.hl{background:rgba(245,242,236,.94);border-color:rgba(255,255,255,.5);color:#131316;font-weight:600;box-shadow:0 8px 24px rgba(0,0,0,.35)}
+#bottom .chip.hl:hover{color:#131316;box-shadow:0 10px 28px rgba(0,0,0,.45)}
+
+/* 成品库：白字排版 + 极细边，取消金色标题 */
+.libSec{color:rgba(245,242,236,.55);font-size:10.5px;letter-spacing:2.6px}
+.libSec:after{background:linear-gradient(90deg,rgba(255,255,255,.14),rgba(255,255,255,0))}
+.libCd{color:rgba(245,242,236,.5)}
+.libCard:hover{border-color:rgba(255,255,255,.28);box-shadow:0 18px 36px rgba(0,0,0,.55)}
+.libRow button{background:rgba(245,242,236,.92);color:#131316;box-shadow:none;font-weight:600}
+.libRow button.ghost{background:transparent;color:rgba(245,242,236,.6);border:1px solid rgba(255,255,255,.18)}
+.libTag{color:rgba(255,255,255,.62);border-color:rgba(255,255,255,.22);background:rgba(0,0,0,.45)}
+#libBox>div[style*="font-size:16px"]{color:var(--paper);font-weight:500;letter-spacing:3px;font-size:14px!important}
+
+/* 密令门：白字，无金 */
+.gateT{color:var(--paper);letter-spacing:5px;font-weight:500;font-size:14px}
+#gateBtn{background:rgba(245,242,236,.94);color:#131316;box-shadow:0 10px 26px rgba(0,0,0,.5)}
+#gateIn{border-color:rgba(255,255,255,.14)}
+#gateErr{color:#ff9ab0}
+
+/* 提示条 */
+#modeTag{background:rgba(14,14,18,.82);border-color:rgba(255,255,255,.1);color:rgba(245,242,236,.72);font-size:11px;letter-spacing:.6px}
+#tourFab{border-color:rgba(255,255,255,.14);color:rgba(245,242,236,.7);background:rgba(255,255,255,.05)}
+
+/* 画面氛围：四周压暗 + 细颗粒，让粒子不显得平 */
+#stage:after{content:"";position:fixed;inset:0;pointer-events:none;z-index:6;
+  background:radial-gradient(120% 90% at 50% 45%,rgba(0,0,0,0) 42%,rgba(0,0,0,.5) 100%);
+  mix-blend-mode:multiply}
+body:after{content:"";position:fixed;inset:0;pointer-events:none;z-index:7;opacity:.045;
+  background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='140' height='140'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='3'/></filter><rect width='140' height='140' filter='url(%23n)'/></svg>");
+  background-size:140px 140px;mix-blend-mode:overlay}
+button,select,input{font-family:inherit}
+</style>
+<style id="libSkin3">
+.libSec{color:rgba(245,242,236,.52)!important;letter-spacing:2.6px!important;font-size:10.5px!important;font-weight:500!important}
+.libCd{color:rgba(245,242,236,.48)!important}
+.libRow button{background:rgba(245,242,236,.92)!important;color:#141418!important}
+.libRow button.ghost{background:transparent!important;color:rgba(245,242,236,.62)!important;border:1px solid rgba(255,255,255,.18)!important}
+.libGrid{grid-template-columns:repeat(auto-fill,minmax(108px,1fr))!important;gap:11px!important}
 </style>
 
 <style id="mobileSkin">
