@@ -1706,6 +1706,23 @@ function initDustHeart(){
 }
 
 
+
+/* 柔光点精灵：用来烘焙「体积层」，让粒子形态有实体感 */
+let _softSprite=null;
+function softSprite(){
+  if(_softSprite) return _softSprite;
+  const cv=document.createElement('canvas'); cv.width=cv.height=64;
+  const g=cv.getContext('2d');
+  const rg=g.createRadialGradient(32,32,0,32,32,32);
+  rg.addColorStop(0,'rgba(255,255,255,1)');
+  rg.addColorStop(.35,'rgba(255,255,255,.55)');
+  rg.addColorStop(.7,'rgba(255,255,255,.14)');
+  rg.addColorStop(1,'rgba(255,255,255,0)');
+  g.fillStyle=rg; g.fillRect(0,0,64,64);
+  _softSprite=cv;
+  return cv;
+}
+
 function lineArtEngine(paths,opt){
   init2d();
   opt=opt||{};
@@ -1743,6 +1760,37 @@ function lineArtEngine(paths,opt){
     const res=textShape(opt.text, Math.max((opt.textW||.82)*sc, vw*.52), Math.max(sc*.22, vh*.10));
     TP=res.abs;
   }
+  /* —— 体积层：把点云烘成一张发光体，画面立刻有「实体 + 光晕」的质感 —— */
+  const sp=softSprite();
+  const vol=document.createElement('canvas');
+  vol.width=Math.max(2,Math.round(vw)); vol.height=Math.max(2,Math.round(vh));
+  const vg=vol.getContext('2d');
+  {
+    const bodyHue=(HUES&&HUES.length?HUES[0]:330);
+    const cH='hsl('+bodyHue+',92%,58%)';
+    vg.globalCompositeOperation='lighter';
+    const rr=Math.max(3.2,sc*.022);
+    for(let i=0;i<P.length;i++){
+      const q=P[i];
+      const X=mx+q.x*sc, Y=my+q.y*sc;
+      vg.globalAlpha=.055*(q.v||1);
+      vg.drawImage(sp, X-rr, Y-rr, rr*2, rr*2);
+    }
+    /* 再补一遍更散的雾，把外缘柔化 */
+    vg.globalAlpha=.02;
+    for(let i=0;i<P.length;i+=3){
+      const q=P[i];
+      const X=mx+q.x*sc, Y=my+q.y*sc;
+      vg.drawImage(sp, X-rr*2.6, Y-rr*2.6, rr*5.2, rr*5.2);
+    }
+    vg.globalAlpha=1;
+    /* 保形染色：source-in 只改颜色不动轮廓 */
+    vg.globalCompositeOperation='source-in';
+    vg.fillStyle=cH;
+    vg.fillRect(0,0,vol.width,vol.height);
+    vg.globalCompositeOperation='source-over';
+  }
+
   const BOK=[];
   for(let i=0;i<(isMobile?14:26);i++){
     const q=P.length?P[Math.floor(Math.random()*P.length)]:null;
@@ -1764,6 +1812,12 @@ function lineArtEngine(paths,opt){
     fadeBg();
     c.globalCompositeOperation='lighter';
     const beat=1+.03*Math.sin(tt*1.3);
+    /* 体积层（轻微呼吸） */
+    c.save();
+    c.translate(mx,my); c.scale(beat,beat); c.globalAlpha=.75; c.translate(-mx,-my);
+    c.drawImage(vol,0,0);
+    c.restore();
+    c.globalAlpha=1; c.globalCompositeOperation='lighter';
     const tyPx=(opt.textY||0)*sc*-1;
     for(let i=0;i<TP.length;i++){
       const q=TP[i];
@@ -1821,6 +1875,147 @@ function lineArtEngine(paths,opt){
   }
   loop();
 }
+
+
+/* ============ 新作：鲸 / 月 / 钻戒 / 土星 ============ */
+function fillPoly(poly,n){
+  let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;
+  poly.forEach(p=>{ if(p[0]<x0)x0=p[0]; if(p[0]>x1)x1=p[0]; if(p[1]<y0)y0=p[1]; if(p[1]>y1)y1=p[1]; });
+  const out=[]; let guard=0;
+  while(out.length<n && guard<n*26){
+    guard++;
+    const x=x0+Math.random()*(x1-x0), y=y0+Math.random()*(y1-y0);
+    let ins=false;
+    for(let i=0,j=poly.length-1;i<poly.length;j=i++){
+      const xi=poly[i][0], yi=poly[i][1], xj=poly[j][0], yj=poly[j][1];
+      if(((yi>y)!==(yj>y)) && (x < (xj-xi)*(y-yi)/(yj-yi)+xi)) ins=!ins;
+    }
+    if(ins) out.push([x,y]);
+  }
+  return out.map(q=>[q]);
+}
+function whaleShape(){
+  const out=[];
+  const up=[],dn=[];
+  for(let u=0;u<=1;u+=.02){
+    const x=-1.02+1.86*u;
+    const w=.34*Math.pow(Math.sin(Math.PI*Math.pow(u,.62)),.9)+.012;
+    up.push([x, -0.02+w*1.02]);
+    dn.push([x, -0.02-w*.92]);
+  }
+  const body=up.concat(dn.slice().reverse()); body.push(body[0]);
+  out.push(body);
+  out.push.apply(out, fillPoly(body, isMobile?760:1400));
+  /* 尾鳍 */
+  out.push(qbez([-.94,-.02],[-1.16,.16],[-1.30,.34],26));
+  out.push(qbez([-1.30,.34],[-1.06,.20],[-.98,.06],22));
+  out.push(qbez([-.94,-.04],[-1.20,-.24],[-1.34,-.36],26));
+  out.push(qbez([-1.34,-.36],[-1.04,-.22],[-.96,-.08],22));
+  /* 胸鳍 */
+  out.push(qbez([-.34,-.20],[-.58,-.34],[-.86,-.20],24));
+  out.push(qbez([-.86,-.20],[-.60,-.16],[-.34,-.12],18));
+  /* 背鳍 */
+  out.push(qbez([-.10,.30],[-.03,.44],[.07,.34],14));
+  /* 水柱 */
+  for(let k=0;k<3;k++){
+    const q=[];
+    for(let u=0;u<=1;u+=.05) q.push([-.30+.05*k+Math.sin(u*7+k)*.03, .32+u*(.40-.04*k)]);
+    out.push(q);
+  }
+  out.push(qbez([-.26,.72],[-.48,.90],[-.66,.74],20));
+  out.push(qbez([-.26,.72],[-.04,.90],[.12,.76],20));
+  /* 眼 + 腹纹 */
+  const eye=[];
+  for(let a=0;a<=Math.PI*2;a+=.05) eye.push([.52,.06+Math.sin(a)*.045,Math.cos(a)*.05]);
+  out.push(qbez([.42,.10],[.52,.02],[.60,.10],14));
+  return out;
+}
+function moonShape(){
+  const out=[];
+  const disc=[];
+  for(let a=0;a<=Math.PI*2;a+=.02) disc.push([Math.cos(a)*.58, Math.sin(a)*.58]);
+  disc.push(disc[0]); out.push(disc);
+  /* 月面：中间疏、边缘密（球体感） */
+  const inner=[];
+  for(let i=0;i<(isMobile?520:900);i++){
+    const a=Math.random()*6.283, r=.56*Math.pow(Math.random(),.55);
+    inner.push([Math.cos(a)*r, Math.sin(a)*r]);
+  }
+  out.push.apply(out, inner.map(q=>[q]));
+  /* 环形山 */
+  const craters=[[-.16,.18,.085],[-.02,-.16,.11],[.22,.10,.07],[.10,.32,.045],[-.26,-.06,.05]];
+  craters.forEach(cr=>{
+    const q=[];
+    for(let a=0;a<=Math.PI*2;a+=.045) q.push([cr[0]+Math.cos(a)*cr[2], cr[1]+Math.sin(a)*cr[2]*.9]);
+    out.push(q);
+  });
+  /* 外晕 */
+  for(let k=0;k<2;k++){
+    const q=[];
+    for(let a=k*.5;a<=Math.PI*2+k*.5;a+=.035) q.push([Math.cos(a)*(.70+k*.06), Math.sin(a)*(.70+k*.06)]);
+    out.push(q);
+  }
+  return out;
+}
+function diamondShape(){
+  const out=[];
+  const crown=[[-.40,.34],[-.56,.06],[.56,.06],[.40,.34]];
+  out.push(crown.concat([crown[0]]));
+  out.push.apply(out, fillPoly(crown, isMobile?260:420));
+  const pav=[[-.56,.06],[.56,.06],[0,-.62]];
+  out.push(pav.concat([pav[0]]));
+  out.push.apply(out, fillPoly(pav, isMobile?420:700));
+  /* 台面与刻面 */
+  const top=[];
+  for(let i=0;i<=8;i++) top.push([-.40+i*.10, .34]);
+  out.push(top);
+  for(let i=1;i<8;i++){
+    const x=-.40+i*.10;
+    out.push(qbez([x,.34],[x*.5,.20],[x*.95,.06],10));
+  }
+  for(let i=0;i<=8;i+=2){
+    const x=-.56+i*.14;
+    out.push([[x,.06],[x*.55,-.36]]);
+  }
+  /* 戒圈 */
+  const rg=[];
+  for(let a=.4;a<=Math.PI*2-.4;a+=.03) rg.push([Math.cos(a)*.42, .62+Math.sin(a)*.28]);
+  out.push(rg);
+  /* 火光十字 */
+  [[-.34,.22],[.34,.22],[0,-.56],[-.48,-.08],[.48,-.08]].forEach(s=>{
+    out.push([[s[0]-.07,s[1]],[s[0],s[1]-.07],[s[0]+.07,s[1]],[s[0],s[1]+.07],[s[0],s[1]]]);
+  });
+  return out;
+}
+function saturnShape(){
+  const out=[];
+  const ball=[];
+  for(let a=0;a<=Math.PI*2;a+=.022) ball.push([Math.cos(a)*.40, Math.sin(a)*.40]);
+  ball.push(ball[0]); out.push(ball);
+  const inner=[];
+  for(let i=0;i<(isMobile?420:760);i++){
+    const a=Math.random()*6.283, r=.38*Math.pow(Math.random(),.5);
+    inner.push([Math.cos(a)*r, Math.sin(a)*r]);
+  }
+  out.push.apply(out, inner.map(q=>[q]));
+  /* 环：点云而非实线，带抖动 */
+  for(let k=0;k<4;k++){
+    for(let a=0;a<=Math.PI*2;a+=.03){
+      const rr=.60+k*.075;
+      out.push([[Math.cos(a)*rr+(Math.random()-.5)*.02, Math.sin(a)*rr*.30+(Math.random()-.5)*.02-.01]]);
+    }
+  }
+  /* 球体在环上的投影暗带（疏点） */
+  for(let i=0;i<(isMobile?120:220);i++){
+    const a=Math.random()*6.283, r=.56+Math.random()*.26;
+    out.push([[Math.cos(a)*r, Math.sin(a)*.24-.03]]);
+  }
+  return out;
+}
+function initWhale(){ lineArtEngine(whaleShape(),{hues:[196,190,178,206],scale:.60,mode:'silk',cy:.47,step:2.6,bgGlow:[80,140,255,.05]}); }
+function initMoon(){ lineArtEngine(moonShape(),{hues:[42,36,28,50],scale:.54,mode:'silk',cy:.46,step:2.4,bgGlow:[255,190,120,.045]}); }
+function initDiamond(){ lineArtEngine(diamondShape(),{hues:[198,208,188,320],scale:.54,mode:'silk',cy:.45,step:2.4,bgGlow:[140,190,255,.045]}); }
+function initSaturn(){ lineArtEngine(saturnShape(),{hues:[36,30,48,206],scale:.56,mode:'silk',cy:.47,step:2.6,bgGlow:[230,180,120,.045]}); }
 
 const WEB_LIB=[
   {group:'💗 抖音 · 爱心 / 代码合集（点「看同款」直接出效果）',items:[
@@ -1890,6 +2085,12 @@ const WEB_LIB=[
 ];
 
 const VIEW_GROUPS=[
+  {group:'🌊 意境 · 新作（新）',items:[
+    {id:'whale',name:'银河鲸鱼',icon:'🐋',fn:initWhale},
+    {id:'moon',name:'月下潮汐',icon:'🌙',fn:initMoon},
+    {id:'diamond',name:'钻石戒指',icon:'💎',fn:initDiamond},
+    {id:'saturn',name:'土星环带',icon:'🪐',fn:initSaturn}
+  ]},
   {group:'✍️ 自由创作（新）',items:[
     {id:'flowDraw',name:'手绘流体（跟着你流）',icon:'✍️',fn:initFlowDraw}
   ]},
@@ -3340,6 +3541,10 @@ function libThumbPaths(id){
       case 'butterfly': return butterflyShape();
       case 'dandelion': return dandelionShape();
       case 'sakura': return sakuraShape();
+      case 'whale': return whaleShape();
+      case 'moon': return moonShape();
+      case 'diamond': return diamondShape();
+      case 'saturn': return saturnShape();
     }
   }catch(e){}
   return null;
@@ -3353,7 +3558,9 @@ function libThumbColors(id){
     rose:['#ff6fa8','#1c0712'], spiderLily:['#ff3b3b','#1a0606'],
     phoenix:['#ffcf6a','#1a1204'], cake:['#ffd98a','#1a1206'],
     butterfly:['#9fd0ff','#0a1020'], dandelion:['#dfeaff','#0a1016'],
-    sakura:['#ffb6cf','#1a0a12']
+    sakura:['#ffb6cf','#1a0a12'], whale:['#8fc4ff','#050d1c'],
+    moon:['#ffd9a8','#14100a'], diamond:['#bfe3ff','#081018'],
+    saturn:['#ffd0a0','#140f08']
   };
   if(M[id]) return M[id];
   let sd=0; for(let i=0;i<String(id).length;i++) sd+=String(id).charCodeAt(i)*(i+5);
@@ -3922,6 +4129,50 @@ button,select,input{font-family:inherit}
 .libRow button.ghost{background:transparent!important;color:rgba(245,242,236,.62)!important;border:1px solid rgba(255,255,255,.18)!important}
 .libGrid{grid-template-columns:repeat(auto-fill,minmax(108px,1fr))!important;gap:11px!important}
 </style>
+
+<script>
+/* ===== 泛光合成（Bloom）：画面从「平面粒子」升级为「有镜头感」的发光体 ===== */
+(function(){
+  var stage=document.getElementById('stage');
+  if(!stage) return;
+  var cv=document.createElement('canvas');
+  cv.id='bloomCv';
+  cv.style.cssText='position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:9;mix-blend-mode:screen;opacity:.9';
+  document.body.appendChild(cv);
+  var g=cv.getContext('2d');
+  var tmp=document.createElement('canvas'), tg=tmp.getContext('2d');
+  var hi=document.createElement('canvas'), hg=hi.getContext('2d');
+  var W=0,H=0,sw=0,sh=0;
+  function tick(){
+    requestAnimationFrame(tick);
+    W=window.innerWidth; H=window.innerHeight;
+    if(cv.width!==W||cv.height!==H){ cv.width=W; cv.height=H; }
+    var src=stage.querySelector('canvas');
+    if(!src||!src.width){ g.clearRect(0,0,W,H); return; }
+    sw=Math.max(2,Math.round(W/9)); sh=Math.max(2,Math.round(H/9));
+    if(tmp.width!==sw){ tmp.width=sw; tmp.height=sh; hi.width=sw; hi.height=sh; }
+    /* 1) 先降采样，只保留亮的粒子 */
+    tg.clearRect(0,0,sw,sh);
+    tg.filter='none';
+    tg.drawImage(src,0,0,sw,sh);
+    /* 2) 取高光：把整体再乘一遍自己，压暗中间调，泛光只从亮处冒出来 */
+    hg.clearRect(0,0,sw,sh);
+    hg.globalCompositeOperation='source-over';
+    hg.drawImage(tmp,0,0);
+    hg.globalCompositeOperation='multiply';
+    hg.globalAlpha=.85;
+    hg.drawImage(tmp,0,0);
+    hg.globalAlpha=1; hg.globalCompositeOperation='source-over';
+    /* 3) 两级模糊叠加回去 */
+    g.clearRect(0,0,W,H);
+    g.globalCompositeOperation='lighter';
+    g.globalAlpha=.42; g.filter='blur(9px)';  g.drawImage(hi,0,0,W,H);
+    g.globalAlpha=.20; g.filter='blur(30px)'; g.drawImage(hi,0,0,W,H);
+    g.globalAlpha=1; g.filter='none';
+  }
+  tick();
+})();
+</script>
 
 <style id="mobileSkin">
 @media (max-width:600px){
