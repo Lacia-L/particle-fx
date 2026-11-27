@@ -1430,7 +1430,7 @@ function roseShape(){
   // 中层 5 瓣
   for(let k=0;k<5;k++){
     const a=k*Math.PI*2/5+.6;
-    out.push.apply(out, petalFill(Math.cos(a)*.16, Math.sin(a)*.16+.02, .20, .135, a, 300));
+    out.push.apply(out, petalFill(Math.cos(a)*.22, Math.sin(a)*.22+.04, .19, .125, a, 260));
   }
   // 花心螺旋
   for(let k=0;k<2;k++){
@@ -1631,6 +1631,11 @@ function butterflyShape(){
       up.push([side*(.04+Math.abs(Math.cos(a))*r*.95), -.06-Math.sin(u*Math.PI)*.34+Math.cos(a)*.02]);
     }
     out.push(up);
+    for(let i=0;i<220;i++){
+      const a=Math.random()*Math.PI*2, rr=Math.sqrt(Math.random());
+      const ex=Math.cos(a)*.30*rr, ey=Math.sin(a)*.17*rr;
+      out.push([[side*(.05+Math.abs(ex)), -.10+ey]]);
+    }
     const lo=[];
     for(let i=0;i<=34;i++){
       const u=i/34;
@@ -1651,7 +1656,7 @@ function dandelionShape(){
     const a=k/64*Math.PI*2+.02*k;
     const len=.30+.16*Math.sin(k*2.1);
     const q=[];
-    for(let u=0;u<=1;u+=.03){
+    for(let u=.22;u<=1;u+=.03){
       q.push([Math.cos(a)*len*u, Math.sin(a)*len*u*.96]);
     }
     out.push(q);
