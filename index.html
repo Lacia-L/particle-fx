@@ -909,6 +909,7 @@ function initFlowDraw(){
 
   /* ---------- 笔画 ---------- */
   let strokes=[],cur=null;
+  window.__fdHasArt=()=>strokes.some(s=>s.pts&&s.pts.length>4);
   let px=0,py=0,inside=false,down=false,tracing=false;
   const hueIdx=(x,y)=>{
     if(DRAW.hue==='main'||!PAL)return Math.round(baseHue*(LN-1))%LN;
@@ -3238,7 +3239,7 @@ function shareLong(){
   return location.origin+location.pathname+'?show=1&s='+b64e(JSON.stringify(d));
 }
 function shareLink(){
-  if(DRAW.shape==='free'&&strokes.some(s=>s.pts.length>4))return shareLong();
+  if(DRAW.shape==='free'&&window.__fdHasArt&&window.__fdHasArt())return shareLong();
   return location.origin+location.pathname+'?k='+encShort();
 }
 const SHOW=QS.get('show')==='1'||!!QS.get('k');
@@ -3255,6 +3256,37 @@ if(SHOW){
     paidState={paid:true,orderId:'share',source:'share'};
   }
 }
+/* 手机也能用的复制 / 系统分享 */
+function fxCopy(txt){
+  return new Promise(res=>{
+    try{
+      if(navigator.clipboard && location.protocol!=='file:'){
+        navigator.clipboard.writeText(txt).then(()=>res(true)).catch(()=>res(fxCopyOld(txt)));
+        return;
+      }
+    }catch(e){}
+    res(fxCopyOld(txt));
+  });
+}
+function fxCopyOld(txt){
+  try{
+    const ta=document.createElement('textarea');
+    ta.value=txt;ta.style.cssText='position:fixed;left:-9999px;top:0;opacity:0';
+    document.body.appendChild(ta);ta.focus();ta.select();
+    ta.setSelectionRange(0,ta.value.length);
+    const ok=document.execCommand('copy');
+    document.body.removeChild(ta);
+    return !!ok;
+  }catch(e){return false;}
+}
+async function fxShare(url,title){
+  try{
+    if(navigator.share){ await navigator.share({title:title||'粒子特效',text:'点开看效果',url}); return 'shared'; }
+  }catch(e){ if(e && e.name==='AbortError') return 'cancel'; }
+  const ok=await fxCopy(url);
+  toast(ok?'已复制，去微信/QQ 粘贴发送':'请长按下面的链接复制',2200);
+  return ok?'copied':'manual';
+}
 $('chipShare').onclick=()=>{
   let link='';
   try{link=shareLink();}catch(e){toast('生成失败：'+e.message);return;}
@@ -3265,10 +3297,11 @@ $('chipShare').onclick=()=>{
     box=document.createElement('div');
     box.id='shareBox';
     box.style.cssText='position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:120;width:min(86vw,420px);padding:20px 18px;border-radius:18px;background:rgba(16,16,24,.95);border:1px solid rgba(255,215,0,.35);box-shadow:0 12px 40px rgba(0,0,0,.55);color:#fff;font-size:13px;line-height:1.7;text-align:center';
-    box.innerHTML='<div style="font-weight:700;margin-bottom:8px">分享链接</div><div id="sbCode" style="font-size:22px;letter-spacing:2px;color:#ffd700;margin-bottom:10px"></div><input id="sbLink" readonly style="width:100%;padding:9px 10px;border-radius:10px;border:1px solid rgba(255,255,255,.18);background:rgba(255,255,255,.06);color:#fff;font-size:12px;text-align:center"><div style="margin-top:12px;display:flex;gap:10px;justify-content:center"><button id="sbCopy" style="padding:9px 18px;border-radius:12px;border:0;background:#ffd700;color:#111;font-weight:700">复制链接</button><button id="sbClose" style="padding:9px 18px;border-radius:12px;border:1px solid rgba(255,255,255,.2);background:transparent;color:#fff">关闭</button></div><div style="margin-top:10px;color:#99aabb;font-size:11px">别人点开就是全屏动画，手机电脑都能看</div>';
+    box.innerHTML='<div style="font-weight:700;margin-bottom:8px">分享链接</div><div id="sbCode" style="font-size:22px;letter-spacing:2px;color:#ffd700;margin-bottom:10px"></div><input id="sbLink" readonly style="width:100%;padding:9px 10px;border-radius:10px;border:1px solid rgba(255,255,255,.18);background:rgba(255,255,255,.06);color:#fff;font-size:12px;text-align:center"><div style="margin-top:12px;display:flex;gap:10px;justify-content:center;flex-wrap:wrap"><button id="sbShare" style="padding:10px 18px;border-radius:12px;border:0;background:#ffd700;color:#111;font-weight:700">📤 分享给朋友</button><button id="sbCopy" style="padding:10px 18px;border-radius:12px;border:1px solid rgba(255,255,255,.25);background:transparent;color:#fff">复制链接</button><button id="sbClose" style="padding:10px 18px;border-radius:12px;border:1px solid rgba(255,255,255,.2);background:transparent;color:#fff">关闭</button></div><div style="margin-top:10px;color:#99aabb;font-size:11px">手机点「分享」直接发微信/QQ；也可长按上面的链接复制</div>';
     document.body.appendChild(box);
     box.querySelector('#sbClose').onclick=()=>{box.style.display='none';};
-    box.querySelector('#sbCopy').onclick=()=>{const i=box.querySelector('#sbLink');i.select();try{if(navigator.clipboard)navigator.clipboard.writeText(i.value);document.execCommand('copy');}catch(e){}toast('已复制');};
+    box.querySelector('#sbCopy').onclick=async()=>{const i=box.querySelector('#sbLink');i.select();const ok=await fxCopy(i.value);toast(ok?'已复制':'请长按链接手动复制');};
+    box.querySelector('#sbShare').onclick=()=>fxShare(box.querySelector('#sbLink').value,'粒子特效');
   }
   box.style.display='block';
   box.querySelector('#sbLink').value=link;
@@ -3285,7 +3318,7 @@ $('chipLib').onclick=()=>{
     document.body.appendChild(box);
   }
   let html='<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px"><div style="font-size:16px;font-weight:700">成品库 · 全部分类</div><div id="libClose" style="padding:6px 12px;border-radius:12px;border:1px solid rgba(255,255,255,.25);font-size:12px">关闭</div></div>';
-  html+='<div style="font-size:11px;color:#889;margin-bottom:14px;line-height:1.6">点「播放」即全屏动画（新窗口），点「短链」复制 3~4 位码的链接，随时发给别人。</div>';
+  html+='<div style="font-size:11px;color:#889;margin-bottom:14px;line-height:1.6">点「播放」当场出效果；点「短链」复制一条 3~4 位码的链接，手机直接发微信/QQ。</div>';
   VIEW_GROUPS.forEach(g=>{
     html+='<div style="margin:16px 0 8px;font-size:13px;font-weight:700;color:#ffd700">'+g.group+'</div>';
     html+='<div style="display:flex;flex-wrap:wrap;gap:8px">';
@@ -3321,7 +3354,7 @@ $('chipLib').onclick=()=>{
   box.querySelectorAll('[data-play]').forEach(b=>{b.onclick=()=>{box.style.display='none';switchView(b.dataset.play);};});
   box.querySelectorAll('[data-open]').forEach(b=>{b.onclick=()=>{window.open(b.dataset.open,'_blank');};});
   box.querySelectorAll('[data-clink]').forEach(b=>{b.onclick=()=>{try{if(navigator.clipboard)navigator.clipboard.writeText(b.dataset.clink);}catch(e){}toast('链接已复制');};});
-  box.querySelectorAll('[data-copy]').forEach(b=>{b.onclick=()=>{const l=shortFor(b.dataset.copy);try{if(navigator.clipboard)navigator.clipboard.writeText(l);document.execCommand&&document.execCommand('copy');}catch(e){}toast('已复制 '+b.dataset.copy+' 的短链');};});
+  box.querySelectorAll('[data-copy]').forEach(b=>{b.onclick=async()=>{const l=shortFor(b.dataset.copy);const ok=await fxCopy(l);toast(ok?('已复制：'+l):('请长按复制：'+l),2400);};});
 };
 
 /* ================= V2FX · 对照参考图精修 ================= */
