@@ -272,12 +272,15 @@ button{font-family:inherit}
     <div class="hud-btns">
       <button id="btnHand">✋ 开启手势</button>
       <button id="btnUpload">🖼 上传照片</button>
+      <button id="btnMusic">🎵 音乐</button>
+      <button id="btnText">✍ 文字</button>
       <button id="btnReset" title="重置视角">⟲ 复位</button>
       <button id="btnHelp" title="玩法说明">?</button>
     </div>
   </header>
 
   <div id="shapeBar" aria-label="切换粒子图形"></div>
+  <input id="fileAudio" type="file" accept="audio/*" hidden>
 
   <div id="modeChip">✋ 手势未开启 · 拖拽旋转 / 空格散开</div>
 
@@ -301,6 +304,8 @@ button{font-family:inherit}
         <li>点击「开启手势」，对准摄像头：<b>张开手掌</b>粒子散开，<b>握拳</b>聚成圣诞树，<b>捏合</b>放大一张照片。</li>
         <li>没有摄像头也可以用鼠标 / 手指：拖拽旋转、滚轮缩放、双击或空格散开。</li>
         <li>点击「上传照片」把喜欢的照片挂成拍立得，绕着树漂浮；<b>数量不设上限</b>，每 12 张自动多绕一圈。点击任意拍立得可放大。</li>
+        <li>顶部「🎵 音乐」上传一首歌（或直接开麦外的任意音频文件），粒子与圣诞树会跟着节拍呼吸；「✍ 文字」输入祝福语，文字会直接化成粒子字形，仍可被手势吹散。</li>
+        <li>照片会存进浏览器本地（IndexedDB），刷新不丢；点「🖼 上传照片」可一次选多张，数量不设上限。</li>
         <li>屏幕下方的图形条可切换粒子形态：<b>爱心 / 星星 / 雪花 / 月亮 / 铃铛 / 礼物 / 圣诞树 / 蛋糕 / 花环 / 音符</b>，手势照旧控制散开与聚拢。</li>
       </ul>
       <h2>本地运行（摄像头需要 localhost / HTTPS）</h2>
@@ -686,7 +691,57 @@ const SHAPES = [
 SHAPES.forEach(s => { s.sample = makeSampler(s.paths); });
 
 let shapeIdx = 0;
-function shapeXY(t) { return SHAPES[shapeIdx].sample(t); }
+function textXY(t) {
+  if (!textCloud || !textCloud.length) return [0, 0];
+  let u = (t / (Math.PI * 2)) % 1;
+  if (u < 0) u += 1;
+  const q = textCloud[Math.min(textCloud.length - 1, Math.floor(u * textCloud.length))];
+  return [q[0], q[1]];
+}
+function shapeXY(t) { return textMode ? textXY(t) : SHAPES[shapeIdx].sample(t); }
+
+/* 祝福文字 → 粒子字形：把文字画到离屏画布，采样成点，逐颗粒子认领 */
+let textMode = false, textStr = '', textCloud = null;
+function setText(str) {
+  const txt = (str || '').trim().replace(/\n/g, ' ').slice(0, 16);
+  if (!txt) { textMode = false; textCloud = null; textStr = ''; return false; }
+  const cv = document.createElement('canvas');
+  cv.width = 960; cv.height = 320;
+  const g = cv.getContext('2d');
+  g.clearRect(0, 0, 960, 320);
+  g.fillStyle = '#fff';
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  let size = 150;
+  g.font = '700 ' + size + 'px "Microsoft YaHei", "PingFang SC", system-ui, sans-serif';
+  const w = g.measureText(txt).width;
+  if (w > 880) { size = Math.max(60, Math.floor(size * 880 / w)); g.font = '700 ' + size + 'px "Microsoft YaHei", "PingFang SC", system-ui, sans-serif'; }
+  g.fillText(txt, 480, 160);
+  const d = g.getImageData(0, 0, 960, 320).data;
+  const pts = [];
+  const step = 4;
+  const D = Math.max(280, w * 0.72);   // 按实际字宽自适应，保证不同字数都装得下
+  for (let y = 0; y < 320; y += step) {
+    for (let x = 0; x < 960; x += step) {
+      if (d[(y * 960 + x) * 4 + 3] > 150) {
+        pts.push([(x - 480) / D, (y - 160) / D]);
+      }
+    }
+  }
+  // 点太多时抽稀，保证手机帧率
+  if (pts.length > 2600) {
+    const stride = Math.ceil(pts.length / 2600);
+    const thin = [];
+    for (let i = 0; i < pts.length; i += stride) thin.push(pts[i]);
+    pts.length = 0;
+    for (const q of thin) pts.push(q);
+  }
+  if (!pts.length) return false;
+  textCloud = pts;
+  textStr = txt;
+  textMode = true;
+  return true;
+}
 
 function setShape(i) {
   if (i < 0 || i >= SHAPES.length || i === shapeIdx) return;
@@ -721,18 +776,31 @@ function drawFX(dt, time) {
   const cx = fxW * 0.5, cy = fxH * 0.51;
   // 图形整体尺寸：贴着树身一圈，形成粉色光晕（想要更大/更小改这里）
   const S = Math.min(fxW, fxH) * (isMobile ? 0.024 : 0.020);
-  const pulse = 1 + 0.03 * Math.sin(time * 2.1);
+  const pulse = 1 + 0.03 * Math.sin(time * 2.1) + musicLevel * 0.12;
 
   // —— 图形粒子轨迹（树后光晕，形状由底部按钮切换） ——
-  for (const p of heartPts) {
+  if (textMode && textCloud && textCloud.length) {
+    const off = Math.sin(time * 1.4) * 0.012;   // 整体轻微浮动
+    for (let i = 0; i < textCloud.length; i++) {
+      const q = textCloud[i];
+      const tw = 0.65 + 0.35 * Math.sin(time * 2.6 + i * 0.7);
+      fxc.globalAlpha = 0.42 + 0.42 * tw;
+      const sz = 3.4 + 2.2 * tw;
+      fxc.drawImage(glowSprite(CONFIG.fx.colors[i % 3]),
+        cx + q[0] * S * 16 * pulse - sz / 2,
+        cy + (q[1] + off) * S * 16 * pulse - sz / 2, sz, sz);
+    }
+  }
+  const heartDraw = !textMode;
+  for (const p of (heartDraw ? heartPts : [])) {
     const t = p.t + time * p.spd;
     const [hx, hy] = shapeXY(t);
     const k = 1 + p.ring * 0.055 + p.off;
     const x = cx + hx * S * k * pulse;
     const y = cy + hy * S * k * pulse;
     const tw = 0.55 + 0.45 * Math.sin(time * 3 + p.phase);
-    fxc.globalAlpha = 0.26 + 0.44 * tw;
-    const sz = p.size * (0.9 + 0.5 * tw);
+    fxc.globalAlpha = (textMode ? 0.85 : (0.26 + 0.44 * tw));
+    const sz = p.size * (textMode ? 2.2 : (0.9 + 0.5 * tw));
     fxc.drawImage(glowSprite(p.color), x - sz / 2, y - sz / 2, sz, sz);
   }
 
@@ -1246,6 +1314,106 @@ function detectHands(now) {
 function toggleHands() { startHands(); }
 
 /* ============================================================
+   音乐律动：音量 → 粒子脉冲 / 树呼吸
+   ============================================================ */
+let musicLevel = 0, audioEl = null, audioCtx = null, analyser = null, audioBuf = null, musicOn = false;
+
+function startMusic(url) {
+  if (!audioEl) {
+    audioEl = new Audio();
+    audioEl.loop = true;
+    audioEl.crossOrigin = 'anonymous';
+  }
+  audioEl.src = url;
+  audioEl.play().then(() => {
+    musicOn = true;
+    if (!audioCtx) {
+      audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      analyser = audioCtx.createAnalyser();
+      analyser.fftSize = 256;
+      analyser.smoothingTimeConstant = 0.75;
+      audioBuf = new Uint8Array(analyser.frequencyBinCount);
+      const src = audioCtx.createMediaElementSource(audioEl);
+      src.connect(analyser);
+      analyser.connect(audioCtx.destination);
+    }
+    audioCtx.resume();
+    setChip('🎵 音乐律动已开启 · 粒子随节拍呼吸', true);
+    toast('音乐已开始：粒子和树会跟着节拍跳动', 2400);
+  }).catch(() => toast('音乐播放被拦截，请再点一次 🎵', 2200));
+}
+
+function updateMusic() {
+  if (!musicOn || !analyser) { musicLevel += (0 - musicLevel) * 0.06; return; }
+  analyser.getByteFrequencyData(audioBuf);
+  let sum = 0;
+  for (let i = 2; i < audioBuf.length; i++) sum += audioBuf[i];
+  const avg = sum / (audioBuf.length - 2) / 255;
+  musicLevel += (Math.min(1, avg * 1.6) - musicLevel) * 0.12;
+}
+
+/* ============================================================
+   拍立得照片持久化（IndexedDB，刷新不丢）
+   ============================================================ */
+const PhotoStore = {
+  _db: null,
+  open() {
+    if (this._db) return Promise.resolve(this._db);
+    return new Promise((res, rej) => {
+      const rq = indexedDB.open('xmas-gesture-photos', 1);
+      rq.onupgradeneeded = () => {
+        const db = rq.result;
+        if (!db.objectStoreNames.contains('photos')) db.createObjectStore('photos', { autoIncrement: true });
+      };
+      rq.onsuccess = () => { this._db = rq.result; res(this._db); };
+      rq.onerror = () => rej(rq.error);
+    });
+  },
+  async add(dataUrl) {
+    try {
+      const db = await this.open();
+      await new Promise((res, rej) => {
+        const tx = db.transaction('photos', 'readwrite');
+        tx.objectStore('photos').add(dataUrl);
+        tx.oncomplete = res; tx.onerror = () => rej(tx.error);
+      });
+      return true;
+    } catch (e) { return false; }
+  },
+  async all() {
+    try {
+      const db = await this.open();
+      return await new Promise((res, rej) => {
+        const tx = db.transaction('photos', 'readonly');
+        const rq = tx.objectStore('photos').getAll();
+        rq.onsuccess = () => res(rq.result || []);
+        rq.onerror = () => rej(rq.error);
+      });
+    } catch (e) { return []; }
+  }
+};
+
+/* 上传前压缩到 720px JPEG，避免无上限时把存储撑爆 */
+function compressImage(file) {
+  return new Promise(resolve => {
+    const img = new Image();
+    const url = URL.createObjectURL(file);
+    img.onload = () => {
+      const max = 720;
+      const scale = Math.min(1, max / Math.max(img.width, img.height));
+      const cv = document.createElement('canvas');
+      cv.width = Math.round(img.width * scale);
+      cv.height = Math.round(img.height * scale);
+      cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height);
+      URL.revokeObjectURL(url);
+      resolve(cv.toDataURL('image/jpeg', 0.82));
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); resolve(null); };
+    img.src = url;
+  });
+}
+
+/* ============================================================
    6. 拍立得照片
    ============================================================ */
 const photosEl = $('photos');
@@ -1305,8 +1473,12 @@ function uploadPhotos(files) {
   removeDemoPhotos();
   let added = 0;
   for (const f of list) {
-    const url = URL.createObjectURL(f);
-    addPhoto(url, f.name.replace(/\.[^.]+$/, '').slice(0, 18) || 'MERRY XMAS', false);
+    const cap = f.name.replace(/\.[^.]+$/, '').slice(0, 18) || 'MERRY XMAS';
+    compressImage(f).then(dataUrl => {
+      if (!dataUrl) return;
+      addPhoto(dataUrl, cap, false);
+      PhotoStore.add(dataUrl);
+    });
     added++;
   }
   toast(`已放上 ${added} 张照片（共 ${photos.length} 张），点击可放大`, 2400);
@@ -1388,6 +1560,7 @@ function updatePhotos(dt, time) {
         // 照片越多自动缩得越小，保证不互相糊住
         const manyScale = clamp(1.04 - Math.max(0, photos.length - 8) * 0.046, 0.4, 1.04);
         tx = q.x; ty = q.y; ts = q.s * manyScale; to = q.vis ? 1 : 0;
+        if (textMode) to *= 0.14;   // 文字粒子模式：照片让位，别糊住祝福语
       } else {
         // WebGL 失败时的 2D 兜底布局
         tx = innerWidth * (0.5 + Math.cos(p.a + yaw) * 0.32);
@@ -1590,6 +1763,7 @@ function loop(now) {
     detectHands(now);
   }
 
+  updateMusic();
   updatePhotos(dt, timeS);
 
   if (firstFrame) {
@@ -1612,6 +1786,27 @@ function unlock() {
   clockLast = performance.now();
   initFX();
   demoPhotos();
+  // 刷新后恢复上次上传的照片（浏览器本地缓存，换设备不通用）
+  PhotoStore.all().then(list => {
+    if (list && list.length) {
+      removeDemoPhotos();
+      photos.forEach(p => p.el.remove());
+      photos = [];
+      list.forEach((url, i) => addPhoto(url, '照片 · ' + (i + 1), false));
+      toast(`已恢复 ${list.length} 张照片`, 2000);
+    }
+  });
+  // 测试/演示：?text=祝福语 直接进入文字粒子
+  {
+    const qsText = new URLSearchParams(location.search).get('text');
+    if (qsText) setText(qsText);
+    if (new URLSearchParams(location.search).get('clean') === '1') {
+      const tw = document.getElementById('threeWrap');
+      const ph = document.getElementById('photos');
+      if (tw) tw.style.display = 'none';
+      if (ph) ph.style.display = 'none';
+    }
+  }
   initTree().then(() => {
     if (treeReady) toast('拖拽旋转 · 滚轮缩放 · 双击散开 · 点 ✋ 开启手势', 3200);
   });
@@ -1641,6 +1836,35 @@ function bindUI() {
   $('btnReset').addEventListener('click', resetView);
   $('btnHelp').addEventListener('click', () => $('help').classList.add('show'));
   initShapeBar();
+
+  // 音乐律动
+  const fileAudio = $('fileAudio');
+  $('btnMusic').addEventListener('click', () => {
+    if (musicOn && audioEl) {
+      if (audioEl.paused) { audioEl.play(); musicOn = true; setChip('🎵 音乐律动已开启', true); }
+      else { audioEl.pause(); musicOn = false; toast('音乐已暂停', 1600); }
+      return;
+    }
+    fileAudio.click();
+  });
+  fileAudio.addEventListener('change', e => {
+    const f = e.target.files && e.target.files[0];
+    if (!f) return;
+    startMusic(URL.createObjectURL(f));
+    e.target.value = '';
+  });
+
+  // 祝福文字 → 粒子
+  $('btnText').addEventListener('click', () => {
+    const cur = textMode ? textStr : '';
+    const s = prompt('输入想变成粒子的文字（最多 16 字）', cur || '圣诞快乐');
+    if (s === null) return;
+    if (!s.trim()) { textMode = false; toast('已切回图形模式', 1600); return; }
+    if (setText(s)) {
+      setChip('✍ 文字粒子：' + textStr, true);
+      toast('文字已化作粒子，手势照样能散开 / 聚拢', 2600);
+    }
+  });
   $('helpClose').addEventListener('click', () => $('help').classList.remove('show'));
   $('help').addEventListener('click', e => { if (e.target.id === 'help') $('help').classList.remove('show'); });
 
