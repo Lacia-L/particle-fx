@@ -1056,7 +1056,7 @@ const VIEW_GROUPS=[
 const FLAT=VIEW_GROUPS.flatMap(g=>g.items.map(it=>Object.assign({},it,{group:g.name,groupIcon:g.icon,groupId:g.id})));
 const FX_INDEX={};
 FLAT.forEach((v,i)=>FX_INDEX[v.id]=i);
-const ALIAS={giftTree:'xmasTree'};
+const ALIAS={giftTree:'xmasTree',codeTree:'codeRomance'};
 
 /* ---- 成品库：抖音来源 / 创作者 / 代码族谱 ---- */
 const PLAYLIST=[
