@@ -7045,6 +7045,15 @@ function initAtomOrbit(){
    ============================================================ */
 
 const CR_KEYS=['heart','tree','star','snowflake','saturn','galaxy','rose','firework'];
+/* 主题色板：原色(跟随形状) + 六套主题 */
+const CR_THEMES=[
+  {id:'starlight',name:'星河白',en:'STARLIGHT',pal:['#eafcff','#bfe9ff','#ffffff','#9fd8ff']},
+  {id:'aurora',name:'极光绿',en:'AURORA',pal:['#7ce0b0','#d9ffe8','#ffffff','#4fd1a5']},
+  {id:'rosegold',name:'玫瑰金',en:'ROSE GOLD',pal:['#ff8fb8','#ffc2d6','#ffffff','#ffd98a']},
+  {id:'glacier',name:'冰蓝紫',en:'GLACIER',pal:['#b388ff','#8fd3ff','#ffffff','#d9c6ff']},
+  {id:'xmasred',name:'圣诞红',en:'XMAS RED',pal:['#ff6b6b','#ffd98a','#ffffff','#ff9e9e']},
+  {id:'champagne',name:'香槟金',en:'CHAMPAGNE',pal:['#ffd98a','#fff5cc','#ffffff','#ffb347']}
+];
 const CR_META={
   heart:{
     cn:'爱心',en:'HEART',file:'romance_heart.py',
@@ -7063,20 +7072,32 @@ const CR_META={
   },
   tree:{
     cn:'圣诞树',en:'CHRISTMAS TREE',file:'romance_tree.py',
-    doc:'圆锥树身，螺旋灯带一路缠到顶',
+    doc:'六层裙摆一层层垂下来，像真树',
     pal:['#d9c6ff','#ffffff','#ffd98a','#b79bff'],
     body:[
-      '        # 圆锥 + 螺旋灯带 + 顶部亮星',
-      '        for i in range(n):',
-      '            u = random.random() ** 0.8',
-      '            a = random.uniform(0, math.tau)',
-      '            r = 0.62 * u * random.uniform(0.78, 1.0)',
-      '            x = math.cos(a) * r',
-      '            y = -1.0 + 1.9 * u',
-      '            if i % 9 == 0:               # 螺旋灯带',
-      '                a = u * 14 * math.pi',
-      '                x = math.cos(a) * 0.62 * u',
-      '            pts.append((x, y))'
+      '        # 六层圆锥裙摆：每层底缘外翻下垂',
+      '        tiers = 6',
+      '        for k in range(tiers):',
+      '            u = (k + 1) / tiers          # 从上到下',
+      '            y0 = -1 + u * 1.96',
+      '            R = 0.74 * u ** 0.62',
+      '            for i in range(n // 6):',
+      '                a = random.uniform(0, math.tau)',
+      '                # 底缘：整圈椭圆，前缘略垂',
+      '                x = math.sin(a) * R',
+      '                y = y0 + 0.05 * R * math.cos(a)',
+      '                if i % 8 == 0:           # 挂灯',
+      '                    pts.append((x * 1.04, y, 3))',
+      '                # 层体：向上收成锥尖',
+      '                p = random.random() ** 0.78',
+      '                rm = R * (1 - p) ** 0.9',
+      '                pts.append((math.cos(a) * rm, y0 - p * 0.24, 0))',
+      '        # 螺旋灯带 + 顶星',
+      '        for i in range(n // 8):',
+      '            u = i / (n // 8)',
+      '            a = u * 15.2 * math.pi',
+      '            R = 0.74 * u ** 0.62 * 0.94',
+      '            pts.append((math.cos(a) * R, 1 - u * 1.96, 2))'
     ]
   },
   star:{
@@ -7219,23 +7240,53 @@ function crHeartPts(n){
 }
 function crTreePts(n){
   const r=crRng(23),pts=[];
-  for(let i=0;i<n;i++){
-    let x,y,c=0,s=false;
-    if(i%23===0){                      /* 顶星 */
-      const a=r()*6.283,d=Math.sqrt(r())*.13;
-      x=Math.cos(a)*d;y=-1.02+Math.sin(a)*d*.7;
-      c=2;s=true;
-    }else if(i%9===0){                 /* 螺旋灯带 */
-      const u=r(),a=u*14*Math.PI;
-      x=Math.cos(a)*.62*u;y=-1+.95*2*u;
-      c=2;
-    }else{
-      const u=Math.pow(r(),.8),a=r()*6.283,rr=.62*u*(.78+r()*.24);
-      x=Math.cos(a)*rr;y=-1+1.9*u;
-      c=r()<.34?3:0;
-      s=r()<.02;
+  /* 层叠裙摆：6 层圆锥，每层底缘外翻，轮廓有明显分层 */
+  const tiers=6,base=.74,span=1.96;
+  const skirtN=Math.round(n*.13),frN=Math.round(n*.10),garN=Math.round(n*.12);
+  const bodyN=Math.max(0,n-skirtN-frN-garN);
+  const yS=[],RS=[];let rsum=0;
+  for(let k=0;k<tiers;k++){
+    const u=(k+1)/tiers;
+    const y=-1+u*span;
+    const R=base*Math.pow(u,.62);
+    yS.push(y);RS.push(R);rsum+=R*R;
+  }
+  for(let k=0;k<tiers;k++){
+    const y0=yS[k],R=RS[k],sag=.02+.05*R;
+    const sn=Math.max(18,Math.round(skirtN*R*R/rsum));
+    for(let i=0;i<sn;i++){
+      const ph=i/sn*6.283+r()*.08;
+      const x=Math.sin(ph)*R*(1+(r()-.5)*.06);
+      const y=y0+sag*Math.cos(ph)+(r()-.5)*.012;
+      const orn=i%8===0;
+      pts.push({x,y,w:orn?1.45:1,c:orn?3:(r()<.4?2:1),s:orn});
     }
-    pts.push({x,y,w:1,c,s});
+    const fn=Math.max(14,Math.round(frN*R*R/rsum));
+    for(let i=0;i<fn;i++){
+      const ph=r()*6.283;
+      pts.push({x:Math.sin(ph)*R*(.72+.28*r()),y:y0+.015+r()*.07,
+        w:.9,c:r()<.2?2:0,s:false});
+    }
+    const bn=Math.max(30,Math.round(bodyN*R*R/rsum));
+    for(let i=0;i<bn;i++){
+      const p=Math.pow(r(),.78);
+      const rm=R*Math.pow(1-p,.9);
+      const rr=rm*(.25+.75*Math.sqrt(r()));
+      const a=r()*6.283;
+      pts.push({x:Math.cos(a)*rr,y:y0-p*.24,
+        w:.7+.5*r(),c:r()<.3?3:0,s:r()<.02});
+    }
+  }
+  /* 树尖 */
+  for(let i=0;i<18;i++){
+    const a=r()*6.283,d=Math.sqrt(r())*.075;
+    pts.push({x:Math.cos(a)*d,y:-1.02+Math.sin(a)*d*.7,w:1,c:2,s:true});
+  }
+  /* 螺旋灯带 */
+  for(let i=0;i<garN;i++){
+    const u=i/garN;
+    const a=u*7.6*Math.PI*2;
+    pts.push({x:Math.cos(a)*base*Math.pow(u,.62)*.94,y:1-u*span,w:1,c:2,s:false});
   }
   return pts;
 }
@@ -7388,8 +7439,9 @@ function crPoints(key,n){
 }
 
 /* ---------- 代码文本 ---------- */
-function crBuildCode(key,N){
+function crBuildCode(key,N,pal){
   const m=CR_META[key],L=[];
+  pal=pal||m.pal;
   L.push('# -*- coding: utf-8 -*-');
   L.push('# 粒子宇宙 · 极浪漫生成器');
   L.push('# 左边是源码，右边是画面；改一个参数，宇宙就变一次');
@@ -7400,7 +7452,7 @@ function crBuildCode(key,N){
   L.push('W, H  = 1280, 800');
   L.push('N     = '+N);
   L.push('canvas  = Canvas(W, H, bg="#06060c")');
-  L.push('palette = Palette(["'+m.pal.slice(0,4).join('", "')+'"])');
+  L.push('palette = Palette(["'+pal.slice(0,4).join('", "')+'"])');
   L.push('');
   L.push('');
   L.push('class Romance:');
@@ -7467,7 +7519,8 @@ function codeRomanceSetShape(key){
   if(!st||!CR_META[key]||st.key===key&&st.morphT0)return;
   const now=performance.now();
   st.key=key;CR_LAST=key;
-  st.code=crBuildCode(key,st.N);
+  st.pal=(st.theme>=0?CR_THEMES[st.theme].pal:CR_META[key].pal).slice();
+  st.code=crBuildCode(key,st.N,st.pal);
   st.tokens=st.code.map(crTokens);
   st.starts=[];let acc=0;
   st.code.forEach(l=>{st.starts.push(acc);acc+=l.length;});
@@ -7479,6 +7532,20 @@ function codeRomanceSetShape(key){
   st.morphT0=now+120;
   st.scroll=st.scroll||0;
   st.reveal=0;
+}
+function codeRomanceSetTheme(i){
+  const st=CR_STATE;
+  if(!st||st.theme===i)return;
+  st.theme=i;
+  st.pal=(i>=0?CR_THEMES[i].pal:CR_META[st.key].pal).slice();
+  /* 只换调色板，代码不重新打一遍，画面立即换色 */
+  st.code=crBuildCode(st.key,st.N,st.pal);
+  st.tokens=st.code.map(crTokens);
+  st.starts=[];let acc=0;
+  st.code.forEach(l=>{st.starts.push(acc);acc+=l.length;});
+  st.total=Math.max(1,acc);
+  st.typeT0=performance.now()-st.typeDur;   /* 保持已写完状态 */
+  st.flashT0=performance.now();
 }
 function codeRomanceShapeFromText(raw){
   const rules=[
@@ -7498,6 +7565,15 @@ window.addEventListener('pointerdown',e=>{
   if(currentView!=='codeRomance')return;
   const st=CR_STATE;
   if(!st||!st.canvas||e.target!==st.canvas)return;
+  let hit=false;
+  for(let i=0;i<st.themeRects.length;i++){
+    const r=st.themeRects[i];
+    if(r&&e.clientX>=r[0]&&e.clientX<=r[2]&&e.clientY>=r[1]&&e.clientY<=r[3]){
+      codeRomanceSetTheme(i-1);   /* 0 = 原色, 1..6 = 六套主题 */
+      hit=true;break;
+    }
+  }
+  if(hit)return;
   for(const k in st.rects){
     const r=st.rects[k];
     if(e.clientX>=r[0]&&e.clientX<=r[2]&&e.clientY>=r[1]&&e.clientY<=r[3]){
@@ -7517,10 +7593,11 @@ function initCodeRomance(){
   const key=CR_LAST;
   const state={
     key,N,isM,vw,vh,canvas:canvas2d,
+    theme:-1,pal:CR_META[key].pal.slice(),
     code:crBuildCode(key,N),targets:crPoints(key,N),
     morphFrom:null,morphT0:performance.now()+60,
     typeT0:performance.now(),typeDur:2500,
-    scroll:0,rects:{},flashT0:0
+    scroll:0,rects:{},themeRects:[],flashT0:0
   };
   state.tokens=state.code.map(crTokens);
   state.starts=[];let acc=0;
@@ -7566,8 +7643,8 @@ function initCodeRomance(){
     }else{
       cx=panelW+(vw-panelW)/2;
       cy=vh*.455;
-      R=Math.min((vw-panelW)*.41,vh*.40);
-      chipsY=vh-108;
+      R=Math.min((vw-panelW)*.41,vh*.36);
+      chipsY=vh-138;
     }
     return{panelW,panelH,cx,cy,R,chipsY};
   }
@@ -7741,12 +7818,37 @@ function initCodeRomance(){
     return rows*(ch+gapY);
   }
 
+  /* 主题色点：原色 + 六套主题，点一下立即换色 */
+  function drawThemeDots(geo){
+    const items=[{pal:CR_META[state.key].pal}].concat(CR_THEMES);
+    const labelW=24,gap=14,total=labelW+6+items.length*gap;
+    const right=isM?vw-14:vw-16;
+    const y=isM?geo.panelH-15:54;
+    const x0=right-total;
+    state.themeRects=[];
+    c.textAlign='left';c.textBaseline='middle';
+    c.font='9px -apple-system,"PingFang SC","Microsoft YaHei",sans-serif';
+    c.fillStyle='rgba(150,160,185,.62)';
+    c.fillText('主题',x0,y+.5);
+    items.forEach((it,i)=>{
+      const cx=x0+labelW+6+i*gap+3;
+      const active=(i-1)===state.theme;
+      c.beginPath();c.arc(cx,y,active?5.2:3.6,0,6.283);
+      c.fillStyle=it.pal[0];c.globalAlpha=active?1:.7;c.fill();
+      if(active){
+        c.globalAlpha=.95;c.strokeStyle=it.pal[2]||'#ffffff';c.lineWidth=1;c.stroke();
+      }
+      state.themeRects.push([cx-7,y-7,cx+7,y+7]);
+    });
+    c.globalAlpha=1;
+  }
+
   function loop(now){
     animId=requestAnimationFrame(loop);
     const t=now/1000;
     const geo=layout();
     const meta=CR_META[state.key];
-    const pal=meta.pal;
+    const pal=state.pal||meta.pal;
     const morphDur=1500;
     const mp=clamp((now-state.morphT0)/morphDur,0,1);
     const morphing=mp<1;
@@ -7827,13 +7929,17 @@ function initCodeRomance(){
     c.textAlign='left';c.textBaseline='middle';
     c.font=(isM?9.5:10.5)+'px Consolas,"Courier New",monospace';
     c.fillStyle='rgba(160,168,190,.55)';
-    c.fillText('// '+meta.en,isM?16:geo.panelW+22,isM?geo.panelH-14:76);
-    c.textAlign='right';
-    c.fillText(state.N+' PARTICLES',vw-16,isM?geo.panelH-14:24);
+    const themeName=state.theme>=0?' · '+CR_THEMES[state.theme].name:'';
+    c.fillText('// '+meta.en+themeName,isM?16:geo.panelW+22,isM?geo.panelH-14:76);
+    if(!isM){
+      c.textAlign='right';
+      c.fillText(state.N+' PARTICLES',vw-16,24);
+    }
 
-    /* 形状切换 chips */
+    /* 形状切换 chips + 主题色点 */
     c.globalCompositeOperation='source-over';
     drawChips(geo);
+    drawThemeDots(geo);
 
     c.globalAlpha=1;
   }
