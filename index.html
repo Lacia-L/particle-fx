@@ -533,6 +533,7 @@ body.embed #topbar,body.embed #dock,body.embed #tourFab,body.embed #vignette{dis
     <div class="brand"><span class="spark">✦</span><b>粒子宇宙</b></div>
     <div class="vline"></div>
     <div id="curName">粉色螺旋树</div>
+    <a class="ib" href="code.html" title="代码即浪漫 · 代码翻动版" style="text-decoration:none">💻</a>
     <button class="ib" id="btnFav" title="收藏当前特效">♥</button>
     <button class="ib" id="btnMore2" title="更多">⋯</button>
   </div>
@@ -758,6 +759,7 @@ body.embed #topbar,body.embed #dock,body.embed #tourFab,body.embed #vignette{dis
 
 <!-- ===== 更多菜单 ===== -->
 <div class="sheet" id="sheetMore">
+  <button class="more-item" id="miCode"><i>💻</i><div><b>代码即浪漫</b><small>代码一边翻动，粒子圣诞树实时绽放</small></div><span class="arr">→</span></button>
   <button class="more-item" id="miDeco"><i>✨</i><div><b>加点料</b><small>写自己的话 · 贴小花小物件</small></div><span class="arr">→</span></button>
   <button class="more-item" id="miLib"><i>📚</i><div><b>成品库</b><small>收录的抖音高赞同款，一键上屏</small></div><span class="arr">→</span></button>
   <button class="more-item" id="miChat"><i>🧑‍🎨</i><div><b>设计小助手</b><small>说一句话，帮你挑特效调颜色</small></div><span class="arr">→</span></button>
@@ -6640,6 +6642,7 @@ function initUI(){
   $('btnMore2').onclick=()=>openSheet('sheetMore');
   $('btnFav').onclick=favCurrent;
 
+  $('miCode').onclick=()=>{location.href='code.html';};
   $('miLib').onclick=()=>{openSheet('sheetPlaylist');};
   $('miChat').onclick=()=>{closeSheets();$('chatPanel').classList.add('show');};
   $('miTour').onclick=()=>{closeSheets();startTour();};
