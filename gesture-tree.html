@@ -91,8 +91,8 @@ button{font-family:inherit}
   background:
     radial-gradient(ellipse at 50% 44%,transparent 24%,rgba(0,0,0,.42) 78%,rgba(0,0,0,.72) 100%);
 }
-#fx{position:fixed;inset:0;width:100%;height:100%;z-index:2;pointer-events:none}
-#threeWrap{position:fixed;inset:0;z-index:3}
+#fx{position:fixed;inset:0;width:100%;height:100%;z-index:3;pointer-events:none}
+#threeWrap{position:fixed;inset:0;z-index:2}
 #threeWrap canvas{display:block;touch-action:none}
 #photos{position:fixed;inset:0;z-index:4;pointer-events:none;overflow:hidden}
 #hud{
@@ -144,12 +144,31 @@ button{font-family:inherit}
 #camOv{position:absolute;left:8px;top:8px;width:calc(100% - 16px);aspect-ratio:4/3;border-radius:10px;pointer-events:none}
 #camTip{font-size:10.5px;color:#9dabc1;padding:7px 4px 1px;text-align:center;letter-spacing:.04em}
 #toast{
-  position:fixed;left:50%;bottom:70px;transform:translateX(-50%) translateY(12px);z-index:30;
+  position:fixed;left:50%;bottom:112px;transform:translateX(-50%) translateY(12px);z-index:30;
   padding:10px 18px;border-radius:12px;font-size:12.5px;color:#f2ead9;
   background:rgba(16,22,34,.9);border:1px solid rgba(255,210,122,.25);
   opacity:0;pointer-events:none;transition:.35s;max-width:82vw;text-align:center;
 }
 #toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+
+/* 形状切换条 */
+#shapeBar{
+  position:fixed;left:0;right:0;bottom:58px;z-index:21;
+  display:flex;gap:7px;padding:0 16px;overflow-x:auto;overflow-y:hidden;
+  scrollbar-width:none;-webkit-overflow-scrolling:touch;
+}
+#shapeBar::-webkit-scrollbar{display:none}
+#shapeBar button{
+  flex:0 0 auto;height:32px;padding:0 12px;border-radius:999px;cursor:pointer;
+  font-size:11.5px;color:#cfdcf2;background:rgba(10,16,26,.62);
+  border:1px solid rgba(160,190,230,.22);backdrop-filter:blur(10px);
+  transition:.2s;white-space:nowrap;
+}
+#shapeBar button:hover{color:#f4ecdf;border-color:rgba(255,210,122,.42)}
+#shapeBar button.on{
+  color:#ffe7b3;background:rgba(255,210,122,.16);border-color:rgba(255,210,122,.55);
+  box-shadow:0 0 18px rgba(255,210,122,.2);
+}
 
 /* ============================================================
    拍立得
@@ -183,6 +202,8 @@ button{font-family:inherit}
   .brand small{display:none}
   .hud-btns{width:100%;justify-content:space-between;gap:6px;flex-wrap:nowrap}
   .hud-btns button{height:30px;padding:0 8px;font-size:10.5px;flex:1;min-width:0}
+  #shapeBar{bottom:70px;padding:0 10px;gap:6px}
+  #shapeBar button{height:29px;padding:0 10px;font-size:10.5px}
   #modeChip{top:96px;left:50%;right:auto;transform:translateX(-50%);width:max-content;font-size:10.5px;max-width:92vw;white-space:normal;text-align:center}
   #camPanel{width:170px}
 }
@@ -256,6 +277,8 @@ button{font-family:inherit}
     </div>
   </header>
 
+  <div id="shapeBar" aria-label="切换粒子图形"></div>
+
   <div id="modeChip">✋ 手势未开启 · 拖拽旋转 / 空格散开</div>
 
   <aside id="camPanel" class="hide">
@@ -277,7 +300,8 @@ button{font-family:inherit}
         <li>按密令 <b>MERRY-XMAS</b> 解锁页面。</li>
         <li>点击「开启手势」，对准摄像头：<b>张开手掌</b>粒子散开，<b>握拳</b>聚成圣诞树，<b>捏合</b>放大一张照片。</li>
         <li>没有摄像头也可以用鼠标 / 手指：拖拽旋转、滚轮缩放、双击或空格散开。</li>
-        <li>点击「上传照片」把喜欢的照片挂成拍立得，绕着树漂浮；点击任意拍立得可放大。</li>
+        <li>点击「上传照片」把喜欢的照片挂成拍立得，绕着树漂浮；<b>数量不设上限</b>，每 12 张自动多绕一圈。点击任意拍立得可放大。</li>
+        <li>屏幕下方的图形条可切换粒子形态：<b>爱心 / 星星 / 雪花 / 月亮 / 铃铛 / 礼物 / 圣诞树 / 蛋糕 / 花环 / 音符</b>，手势照旧控制散开与聚拢。</li>
       </ul>
       <h2>本地运行（摄像头需要 localhost / HTTPS）</h2>
       <pre>python -m http.server 8080
@@ -305,13 +329,13 @@ const CONFIG = {
   rain: { fontSize: 16, speed: 1.0, density: 0.55, color: '#2cff8f', opacity: 0.52 },
 
   // 前景发光粒子：心形粒子数 / 星轨条数 / 浮尘 / 拖尾残留(0~1，越大拖尾越长)
-  fx: { heart: 320, orbits: 3, dust: 80, trailFade: 0.14, colors: ['#fff3fa', '#ffb6d9', '#ff8fc4'] },
+  fx: { heart: 620, orbits: 3, dust: 80, trailFade: 0.12, colors: ['#fff3fa', '#ffb6d9', '#ff8fc4'] },
 
   // 3D 粒子树：粒子数 / 漂浮尘埃 / 高度 / 底部半径 / 顶星大小
   tree: { count: 3000, dust: 700, height: 22, baseRadius: 7.6, starSize: 4.2 },
 
-  // 拍立得照片：最多几张 / 环绕半径 / 高度范围
-  photos: { max: 8, ringRadius: 10.6, minY: 3.2, maxY: 18.6 },
+  // 拍立得照片：max 为 0 表示数量无上限 / 环绕半径 / 高度范围
+  photos: { max: 0, ringRadius: 10.6, minY: 3.2, maxY: 18.6 },
 
   // 性能：DPR 上限 / 低于多少 FPS 自动降级 / 手机粒子比例
   perf: { dprCap: 1.75, degradeFps: 40, mobileScale: 0.72 }
@@ -446,7 +470,7 @@ function initFX() {
       ring: i % 3,                       // 三层心形轮廓
       off: (Math.random() - 0.5) * 0.10, // 法向偏移
       spd: 0.10 + Math.random() * 0.16,
-      size: 1.6 + Math.random() * 5.2,   // 光点大小（改大更梦幻，改小更锐利）
+      size: 2.0 + Math.random() * 6.2,   // 光点大小（改大更梦幻，改小更锐利）
       phase: Math.random() * Math.PI * 2,
       color: CONFIG.fx.colors[(Math.random() * CONFIG.fx.colors.length) | 0]
     });
@@ -474,11 +498,216 @@ function initFX() {
   }
 }
 
-/* 心形参数方程（经典 16sin³ 心形） */
-function heartXY(t) {
-  const x = 16 * Math.pow(Math.sin(t), 3);
-  const y = -(13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t));
-  return [x, y];
+/* ============================================================
+   形状库：前景粒子可切换的图形（爱心 / 星星 / 雪花 / 月亮 /
+   铃铛 / 礼物 / 圣诞树 / 蛋糕 / 花环 / 音符）
+   坐标约定：单位 1 ≈ 心形半径，y 向下为正，最终 *16 与原尺寸一致
+   ============================================================ */
+function makeSampler(paths) {
+  const segs = []; let total = 0;
+  for (const p of paths) {
+    for (let i = 0; i < p.length - 1; i++) {
+      const x1 = p[i][0], y1 = p[i][1], x2 = p[i + 1][0], y2 = p[i + 1][1];
+      const d = Math.hypot(x2 - x1, y2 - y1);
+      if (d < 1e-6) continue;
+      segs.push({ x1, y1, x2, y2, d, s0: total });
+      total += d;
+    }
+  }
+  return function (t) {
+    let u = (t / (Math.PI * 2)) % 1;
+    if (u < 0) u += 1;
+    const s = u * total;
+    let g = segs[segs.length - 1];
+    for (let i = 0; i < segs.length; i++) {
+      const q = segs[i];
+      if (s >= q.s0 && s <= q.s0 + q.d) { g = q; break; }
+    }
+    const k = (s - g.s0) / g.d;
+    return [(g.x1 + (g.x2 - g.x1) * k) * 16, (g.y1 + (g.y2 - g.y1) * k) * 16];
+  };
+}
+
+const closeP = arr => arr.concat([arr[0]]);
+const loopPts = (n, fn) => {
+  const a = [];
+  for (let i = 0; i < n; i++) a.push(fn(i / n * Math.PI * 2));
+  return closeP(a);
+};
+
+/* 圆上两点之间采样（用于月亮双弧） */
+function arcPts(cx, cy, r, a1, a2, n) {
+  const a = [];
+  for (let i = 0; i <= n; i++) {
+    const ang = a1 + (a2 - a1) * (i / n);
+    a.push([cx + Math.cos(ang) * r, cy + Math.sin(ang) * r]);
+  }
+  return a;
+}
+
+const SHAPES = [
+  {
+    id: 'heart', label: '❤ 爱心',
+    paths: [loopPts(220, t => {
+      const x = 16 * Math.pow(Math.sin(t), 3);
+      const y = -(13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t));
+      return [x / 16, y / 16];
+    })]
+  },
+  {
+    id: 'star', label: '★ 星星',
+    paths: [closeP((() => {
+      const a = [];
+      for (let i = 0; i < 10; i++) {
+        const r = i % 2 ? 0.42 : 1;
+        const ang = -Math.PI / 2 + i * Math.PI / 5;
+        a.push([Math.cos(ang) * r, Math.sin(ang) * r * 1.0]);
+      }
+      return a;
+    })())]
+  },
+  {
+    id: 'flake', label: '❄ 雪花',
+    paths: [closeP((() => {
+      const a = [];
+      for (let i = 0; i < 12; i++) {
+        const r = i % 2 ? 0.36 : 1;
+        const ang = -Math.PI / 2 + i * Math.PI / 6;
+        a.push([Math.cos(ang) * r, Math.sin(ang) * r]);
+      }
+      return a;
+    })())]
+  },
+  {
+    id: 'moon', label: '☾ 月亮',
+    paths: [(() => {
+      // 两圆交点：c1(0,0) r1=1 与 c2(0.34,0) r2=0.86
+      const d = 0.34, r1 = 1, r2 = 0.86;
+      const ax = (r1 * r1 - r2 * r2 + d * d) / (2 * d);
+      const hy = Math.sqrt(Math.max(0, r1 * r1 - ax * ax));
+      const up = Math.atan2(hy, ax);            // 上交点角
+      const dn = Math.atan2(-hy, ax);
+      const inner1 = Math.atan2(hy, ax - d);    // 内圆上交点角
+      const inner2 = Math.atan2(-hy, ax - d);
+      const p1 = arcPts(0, 0, r1, up, dn + Math.PI * 2, 90);   // 外弧绕左侧
+      const p2 = arcPts(d, 0, r2, inner2, inner1, 60);         // 内弧回程
+      return p1.concat(p2);
+    })()]
+  },
+  {
+    id: 'bell', label: '🔔 铃铛',
+    paths: [
+      closeP([
+        [0, -0.98], [0.07, -0.92], [0.09, -0.84], [0.32, -0.74],
+        [0.46, -0.5], [0.5, -0.18], [0.56, 0.12], [0.68, 0.4],
+        [0.88, 0.56], [0.84, 0.64], [0.2, 0.66], [-0.2, 0.66],
+        [-0.84, 0.64], [-0.88, 0.56], [-0.68, 0.4], [-0.56, 0.12],
+        [-0.5, -0.18], [-0.46, -0.5], [-0.32, -0.74], [-0.09, -0.84], [-0.07, -0.92]
+      ]),
+      loopPts(40, t => [Math.cos(t) * 0.13, 0.86 + Math.sin(t) * 0.12])
+    ]
+  },
+  {
+    id: 'gift', label: '🎁 礼物',
+    paths: [
+      closeP([[-0.55, -0.26], [0.55, -0.26], [0.55, 0.68], [-0.55, 0.68]]),
+      closeP([[-0.68, -0.44], [0.68, -0.44], [0.68, -0.24], [-0.68, -0.24]]),
+      [[0, -0.44], [0, 0.68]],
+      closeP([[-0.02, -0.5], [-0.3, -1.0], [-0.44, -0.66], [-0.16, -0.5]]),
+      closeP([[0.02, -0.5], [0.3, -1.0], [0.44, -0.66], [0.16, -0.5]])
+    ]
+  },
+  {
+    id: 'tree', label: '🎄 圣诞树',
+    paths: [closeP([
+      [0, -1], [0.3, -0.52], [0.14, -0.52], [0.46, -0.02],
+      [0.24, -0.02], [0.6, 0.5], [0.13, 0.5], [0.13, 0.86],
+      [-0.13, 0.86], [-0.13, 0.5], [-0.6, 0.5], [-0.24, -0.02],
+      [-0.46, -0.02], [-0.14, -0.52], [-0.3, -0.52]
+    ])]
+  },
+  {
+    id: 'cake', label: '🍰 蛋糕',
+    paths: [
+      closeP([[-0.74, 0.74], [0.74, 0.74], [0.74, 0.4], [-0.74, 0.4]]),
+      closeP([[-0.56, 0.4], [0.56, 0.4], [0.56, 0.08], [-0.56, 0.08]]),
+      closeP([[-0.38, 0.08], [0.38, 0.08], [0.38, -0.22], [-0.38, -0.22]]),
+      closeP([[-0.05, -0.22], [0.05, -0.22], [0.05, -0.66], [-0.05, -0.66]]),
+      [[-0.1, -0.72], [0, -0.94], [0.1, -0.72], [0, -0.8]]
+    ]
+  },
+  {
+    id: 'wreath', label: '🌿 花环',
+    paths: [
+      loopPts(80, t => [Math.cos(t) * 1, Math.sin(t) * 1]),
+      loopPts(80, t => [Math.cos(t) * 0.72, Math.sin(t) * 0.72]),
+      closeP([[-0.24, 1.02], [0.24, 1.02], [0, 1.24]]),
+      closeP([[0.24, 0.96], [0.4, 1.16], [0.16, 1.2]])
+    ]
+  },
+  {
+    id: 'note', label: '♪ 音符',
+    paths: [
+      closeP([[-0.3, -0.62], [-0.1, -0.7], [-0.1, 0.5], [-0.3, 0.58]]),
+      loopPts(40, t => [-0.42 + Math.cos(t) * 0.26, 0.72 + Math.sin(t) * 0.2]),
+      closeP([[0.1, -0.34], [0.42, -0.56], [0.42, 0.42], [0.3, 0.48]]),
+      loopPts(40, t => [0.16 + Math.cos(t) * 0.22, 0.62 + Math.sin(t) * 0.17])
+    ]
+  },
+  {
+    id: 'snowman', label: '⛄ 雪人',
+    paths: [
+      loopPts(60, t => [Math.cos(t) * 0.44, 0.52 + Math.sin(t) * 0.44]),
+      loopPts(50, t => [Math.cos(t) * 0.32, -0.02 + Math.sin(t) * 0.32]),
+      loopPts(40, t => [Math.cos(t) * 0.22, -0.48 + Math.sin(t) * 0.22]),
+      closeP([[-0.2, -0.66], [0.2, -0.66], [0.15, -0.9], [-0.15, -0.9]]),
+      closeP([[-0.34, 0.2], [0.34, 0.2], [0.3, 0.08], [-0.3, 0.08]])
+    ]
+  },
+  {
+    id: 'cane', label: '🍭 拐杖糖',
+    paths: [
+      arcPts(0.02, -0.42, 0.42, Math.PI, Math.PI * 2.5, 40),
+      closeP([[-0.4, -0.55], [-0.28, -0.55], [-0.28, 0.86], [-0.4, 0.86]]),
+      [[-0.4, -0.1], [0.14, -0.1]],
+      [[-0.4, 0.34], [0.14, 0.34]]
+    ]
+  },
+  {
+    id: 'ball', label: '☃ 圣诞球',
+    paths: [
+      loopPts(70, t => [Math.cos(t) * 0.7, 0.16 + Math.sin(t) * 0.7]),
+      closeP([[-0.14, -0.56], [0.14, -0.56], [0.12, -0.74], [-0.12, -0.74]]),
+      [[0, -0.74], [0, -1.0]],
+      closeP([[-0.5, 0.34], [0.5, 0.34], [0.36, 0.16], [-0.36, 0.16]])
+    ]
+  }
+];
+SHAPES.forEach(s => { s.sample = makeSampler(s.paths); });
+
+let shapeIdx = 0;
+function shapeXY(t) { return SHAPES[shapeIdx].sample(t); }
+
+function setShape(i) {
+  if (i < 0 || i >= SHAPES.length || i === shapeIdx) return;
+  shapeIdx = i;
+  const bar = $('shapeBar');
+  if (bar) [...bar.children].forEach((b, k) => b.classList.toggle('on', k === i));
+  toast('图形已切换：' + SHAPES[i].label.replace(/^\S+\s*/, ''), 1600);
+}
+
+function initShapeBar() {
+  const bar = $('shapeBar');
+  if (!bar) return;
+  bar.innerHTML = '';
+  SHAPES.forEach((s, i) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.textContent = s.label;
+    if (i === shapeIdx) b.classList.add('on');
+    b.addEventListener('click', () => setShape(i));
+    bar.appendChild(b);
+  });
 }
 
 function drawFX(dt, time) {
@@ -490,19 +719,19 @@ function drawFX(dt, time) {
   fxc.globalCompositeOperation = 'lighter';
 
   const cx = fxW * 0.5, cy = fxH * 0.51;
-  // 心形整体尺寸：贴着树身一圈，形成粉色光晕（想要更大/更小改这里）
-  const S = Math.min(fxW, fxH) * (isMobile ? 0.026 : 0.021);
+  // 图形整体尺寸：贴着树身一圈，形成粉色光晕（想要更大/更小改这里）
+  const S = Math.min(fxW, fxH) * (isMobile ? 0.024 : 0.020);
   const pulse = 1 + 0.03 * Math.sin(time * 2.1);
 
-  // —— 心形粒子轨迹（树后光晕） ——
+  // —— 图形粒子轨迹（树后光晕，形状由底部按钮切换） ——
   for (const p of heartPts) {
     const t = p.t + time * p.spd;
-    const [hx, hy] = heartXY(t);
+    const [hx, hy] = shapeXY(t);
     const k = 1 + p.ring * 0.055 + p.off;
     const x = cx + hx * S * k * pulse;
     const y = cy + hy * S * k * pulse;
     const tw = 0.55 + 0.45 * Math.sin(time * 3 + p.phase);
-    fxc.globalAlpha = 0.20 + 0.32 * tw;
+    fxc.globalAlpha = 0.26 + 0.44 * tw;
     const sz = p.size * (0.9 + 0.5 * tw);
     fxc.drawImage(glowSprite(p.color), x - sz / 2, y - sz / 2, sz, sz);
   }
@@ -1025,7 +1254,7 @@ let photos = [];         // {el,img,a,y,r,cap,demo}
 let focusIdx = -1, focusByGesture = false;
 
 function addPhoto(src, cap, demo) {
-  if (photos.length >= CONFIG.photos.max) {
+  if (CONFIG.photos.max > 0 && photos.length >= CONFIG.photos.max) {
     const old = photos.shift();
     old.el.remove();
   }
@@ -1044,11 +1273,14 @@ function addPhoto(src, cap, demo) {
   photosEl.appendChild(el);
 
   // 环绕树的锚点：黄金角分布，高度错开（手机竖屏半径收窄，否则照片会飘出屏幕）
-  const n = CONFIG.photos.max;
+  // 数量无上限：每 12 张向外扩一圈，半径随圈数增长，高度黄金角错开
+  const perRing = 8;
+  const span = CONFIG.photos.maxY - CONFIG.photos.minY;
+  const ring = Math.floor(idx / perRing);
   const a = -Math.PI * 0.9 + idx * 2.39996;
-  const y = CONFIG.photos.minY + (idx * 3.7) % (CONFIG.photos.maxY - CONFIG.photos.minY);
-  const rBase = isMobile ? 5.4 : CONFIG.photos.ringRadius;
-  const r = rBase + (idx % 3) * 0.7;
+  const y = CONFIG.photos.minY + span * ((idx * 0.6180339887) % 1);
+  const rBase = (isMobile ? 5.4 : CONFIG.photos.ringRadius) + ring * (isMobile ? 0.9 : 1.35);
+  const r = rBase + (idx % 3) * 0.35;
   const p = { el, img, a, y, r, cap, demo: !!demo, _x: innerWidth / 2, _y: innerHeight / 2, _s: 0.2, _rot: 0, focus: false };
   el.addEventListener('click', ev => {
     ev.stopPropagation();
@@ -1071,12 +1303,13 @@ function uploadPhotos(files) {
   const list = [...files].filter(f => f.type.startsWith('image/'));
   if (!list.length) return;
   removeDemoPhotos();
+  let added = 0;
   for (const f of list) {
-    if (photos.length >= CONFIG.photos.max) break;
     const url = URL.createObjectURL(f);
     addPhoto(url, f.name.replace(/\.[^.]+$/, '').slice(0, 18) || 'MERRY XMAS', false);
+    added++;
   }
-  toast(`已放上 ${list.length} 张照片，点击可放大`, 2400);
+  toast(`已放上 ${added} 张照片（共 ${photos.length} 张），点击可放大`, 2400);
 }
 
 function toggleFocus(idx) {
@@ -1152,7 +1385,9 @@ function updatePhotos(dt, time) {
       if (THREE && camera) {
         const q = projectAnchor(p.a, p.y, p.r);
         if (!q) continue;
-        tx = q.x; ty = q.y; ts = q.s; to = q.vis ? 1 : 0;
+        // 照片越多自动缩得越小，保证不互相糊住
+        const manyScale = clamp(1.04 - Math.max(0, photos.length - 8) * 0.046, 0.4, 1.04);
+        tx = q.x; ty = q.y; ts = q.s * manyScale; to = q.vis ? 1 : 0;
       } else {
         // WebGL 失败时的 2D 兜底布局
         tx = innerWidth * (0.5 + Math.cos(p.a + yaw) * 0.32);
@@ -1202,9 +1437,16 @@ function demoPhotos() {
     g.fillText('MERRY CHRISTMAS · 2026', 210, 264);
     return cv.toDataURL('image/png');
   };
-  addPhoto(make('#2b1840', '#7a2d52', '圣诞快乐'), '示例 · 圣诞夜', true);
-  addPhoto(make('#0b2447', '#1c4a6e', 'Merry Xmas'), '示例 · 雪夜', true);
-  addPhoto(make('#3a1626', '#a34a2a', 'Happy 2026'), '示例 · 暖冬', true);
+  const pals = [
+    ['#2b1840', '#7a2d52', '圣诞快乐'],
+    ['#0b2447', '#1c4a6e', 'Merry Xmas'],
+    ['#3a1626', '#a34a2a', 'Happy 2026']
+  ];
+  const cnt = Math.max(1, Math.min(48, +(new URLSearchParams(location.search).get('demo') || 3)));
+  for (let i = 0; i < cnt; i++) {
+    const p = pals[i % pals.length];
+    addPhoto(make(p[0], p[1], p[2]), '示例 · ' + (i + 1), true);
+  }
 }
 
 /* ============================================================
@@ -1398,6 +1640,7 @@ function bindUI() {
   $('btnUpload').addEventListener('click', () => fileInput.click());
   $('btnReset').addEventListener('click', resetView);
   $('btnHelp').addEventListener('click', () => $('help').classList.add('show'));
+  initShapeBar();
   $('helpClose').addEventListener('click', () => $('help').classList.remove('show'));
   $('help').addEventListener('click', e => { if (e.target.id === 'help') $('help').classList.remove('show'); });
 
@@ -1436,6 +1679,20 @@ function onResize() {
 initRain();
 requestAnimationFrame(rainLoop);
 bindUI();
+// 调试/演示入口：?show=1 直接解锁（绕过密令）
+if (new URLSearchParams(location.search).get('show') === '1') unlock();
+// 调试用：?shape=star 可直接指定初始图形
+{
+  const sp = new URLSearchParams(location.search).get('shape');
+  if (sp) {
+    const i = SHAPES.findIndex(s => s.id === sp);
+    if (i >= 0 && i !== shapeIdx) {
+      shapeIdx = i;
+      const bar = shapeBar;
+      if (bar) [...bar.children].forEach((b, k) => b.classList.toggle('on', k === i));
+    }
+  }
+}
 requestAnimationFrame(now => { clockLast = now; loop(now); });
 
 // 方便调试：控制台里可以看到当前模式
