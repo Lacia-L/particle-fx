@@ -309,6 +309,19 @@ body::after{content:"";position:fixed;inset:0;pointer-events:none;z-index:6;opac
 /* 分享播放 / 截图模式 */
 #showBadge{display:none}
 body.shot #topbar,body.shot #dock,body.shot #tourFab,body.shot #vignette,body.shot #toast{display:none!important}
+
+/* ============ 手势照片树 · 页内全屏 ============ */
+#gtOverlay{position:fixed;inset:0;z-index:180;background:#05060a;display:none}
+#gtOverlay.on{display:block}
+#gtFrame{position:absolute;inset:0;width:100%;height:100%;border:0;background:#05060a}
+#gtLoad{position:absolute;inset:0;display:grid;place-items:center;color:#8a93a8;
+  font-size:13px;letter-spacing:.14em;pointer-events:none}
+#gtClose{position:fixed;top:50%;right:10px;transform:translateY(-50%);z-index:181;width:38px;height:38px;border-radius:999px;
+  display:grid;place-items:center;background:rgba(15,16,24,.5);
+  backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);
+  border:1px solid rgba(255,255,255,.12);color:rgba(255,255,255,.85);font-size:14px;
+  box-shadow:0 8px 24px rgba(0,0,0,.35);transition:.18s}
+#gtClose:hover{background:rgba(255,255,255,.16);color:#fff}
 html.shot,body.shot{background:#000}
 
 /* ============ 分享 / 通用弹窗 ============ */
@@ -537,6 +550,7 @@ body.embed #topbar,body.embed #dock,body.embed #tourFab,body.embed #vignette{dis
     <div class="brand"><span class="spark">✦</span><b>粒子宇宙</b></div>
     <div class="vline"></div>
     <div id="curName">粉色螺旋树</div>
+    <button class="ib" id="btnGT" title="照片记忆 · 手势树">🖐</button>
     <button class="ib" id="btnFav" title="收藏当前特效">♥</button>
     <button class="ib" id="btnMore2" title="更多">⋯</button>
   </div>
@@ -555,6 +569,13 @@ body.embed #topbar,body.embed #dock,body.embed #tourFab,body.embed #vignette{dis
 </nav>
 
 <div id="mask"></div>
+
+<!-- ===== 手势照片树（页内全屏 iframe） ===== -->
+<div id="gtOverlay" aria-hidden="true">
+  <iframe id="gtFrame" allow="camera; microphone; autoplay; fullscreen" title="照片记忆 · 手势圣诞树"></iframe>
+  <div id="gtLoad">正在唤醒 手势照片树 …</div>
+  <button id="gtClose" title="关闭（Esc）">✕</button>
+</div>
 
 <!-- ===== 特效库 ===== -->
 <div class="sheet" id="sheetLib">
@@ -764,7 +785,7 @@ body.embed #topbar,body.embed #dock,body.embed #tourFab,body.embed #vignette{dis
 <div class="sheet" id="sheetMore">
   <button class="more-item" id="miDeco"><i>✨</i><div><b>加点料</b><small>写自己的话 · 贴小花小物件</small></div><span class="arr">→</span></button>
   <button class="more-item" id="miRomance"><i>💻</i><div><b>代码即浪漫</b><small>左边写代码 · 右边粒子实时成画</small></div><span class="arr">→</span></button>
-  <button class="more-item" id="miGestureTree" onclick="closeSheets();location.href='gesture-tree.html'"><i>🖐</i><div><b>手势圣诞树</b><small>摄像头手势 · 圣诞树/3D礼盒/星路 · 照片无上限</small></div><span class="arr">→</span></button>
+  <button class="more-item" id="miGestureTree" onclick="closeSheets();openGT()"><i>🖐</i><div><b>照片记忆 · 手势树</b><small>照片飞进 3D 礼盒/玫瑰/星路 · 摄像头手势 · 页内直接打开</small></div><span class="arr">→</span></button>
   <button class="more-item" id="miCodeReel"><i>🎬</i><div><b>代码放映 <span class="reel-st" id="reelState">已关闭</span></b><small>任意特效：代码写成 → 画面自己画出来 · 循环播放</small></div><span class="arr">→</span></button>
   <button class="more-item" id="miLib"><i>📚</i><div><b>成品库</b><small>收录的抖音高赞同款，一键上屏</small></div><span class="arr">→</span></button>
   <button class="more-item" id="miChat"><i>🧑‍🎨</i><div><b>设计小助手</b><small>说一句话，帮你挑特效调颜色</small></div><span class="arr">→</span></button>
@@ -10896,6 +10917,19 @@ function openShare(){
   $('shareLink').value=shareLink();
   openModal('shareModal');
 }
+/* ===== 手势照片树：页内全屏打开，关闭即停（释放摄像头/音频） ===== */
+function openGT(){
+  const ov=$('gtOverlay'),fr=$('gtFrame'),ld=$('gtLoad');
+  ov.classList.add('on');ov.setAttribute('aria-hidden','false');
+  ld.style.display='grid';
+  fr.onload=()=>{ld.style.display='none';};
+  fr.src='gesture-tree.html?show=1&embed=1';
+}
+function closeGT(){
+  const ov=$('gtOverlay'),fr=$('gtFrame');
+  ov.classList.remove('on');ov.setAttribute('aria-hidden','true');
+  fr.src='about:blank';   // 卸载 iframe，停止摄像头与声音
+}
 function copyText(t){
   if(navigator.clipboard&&navigator.clipboard.writeText){
     navigator.clipboard.writeText(t).then(()=>toast('已复制')).catch(()=>fallbackCopy(t));
@@ -11299,6 +11333,11 @@ function initUI(){
   $('dkMore').onclick=()=>openSheet('sheetMore');
   $('btnMore2').onclick=()=>openSheet('sheetMore');
   $('miRomance').onclick=()=>{closeSheets();switchView('codeRomance');};
+  $('btnGT').onclick=openGT;
+  $('gtClose').onclick=closeGT;
+  document.addEventListener('keydown',e=>{
+    if(e.key==='Escape'&&$('gtOverlay').classList.contains('on'))closeGT();
+  });
   $('miCodeReel').onclick=()=>{closeSheets();codereelSet(!CM.on);};
   if(typeof cmSync==='function')cmSync();
   $('btnFav').onclick=favCurrent;
